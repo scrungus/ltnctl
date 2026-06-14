@@ -1,6 +1,6 @@
 # ltnctl research/
 
-Front-loaded **RESEARCH-zone** docs for the AI-off fluency project. This folder is the at-a-glance map of everything researched before implementation; it is loaded into context each session. Produced **2026-06-11** in the Fable-5 window.
+Front-loaded **RESEARCH-zone** docs for the AI-off fluency project. This folder is the at-a-glance map of everything researched before implementation; it is loaded into context each session.
 
 > **AI-OFF reminder.** These docs **TEACH** so Tyler implements from understanding. The architectural core is **HAND-CODED** — the `HexEvent` type, the `Node`/`Sink` traits, the serial spine, the lock-free SPSC ring buffer, the isomorphic `(q,r) -> pitch` lattice math, and the latency/jitter harness. No doc here ships copy-pasteable code for those items. See **CLAUDE.md** for the prime directive.
 

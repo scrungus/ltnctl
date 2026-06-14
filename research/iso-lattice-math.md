@@ -21,25 +21,20 @@ This doc teaches the structure. It deliberately does **not** hand you the `(q,r)
 ---
 
 ## 1. Fundamentals: lattices, generators, periods
-
 ### The geometric picture
-
 Pitch, perceptually, is logarithmic: doubling frequency is "one octave" no matter where you start. So work in **cents** (1200 cents = one octave, `cents = 1200·log₂(f/f_ref)`) or equivalently in log-frequency, where intervals **add** instead of multiply. In that additive space a tuning system is a set of points on a line (1-D), and the question is: how do you *name* and *generate* those points economically?
 
 A **lattice** is the answer: choose a few **generating intervals** (basis vectors) and take all integer combinations. The number of independent generators is the **rank**.
 
 - **Rank 1** — one generator. N-EDO is rank 1 *as a pitch set*: every pitch is `k` steps of size `1200/N` cents. (We'll see it becomes rank 2 the moment you give it a keyboard.)
 - **Rank 2** — two generators. This is the sweet spot, and where essentially all the interesting layouts live. Pitch `= a·P + b·g` for integers `a,b`, where `P` is the **period** and `g` is the **generator**.
-
 ### Period vs generator
-
 - The **period** is the interval at which the *pattern repeats*. Almost always the **octave** (2:1, 1200 ¢). It can be a unit fraction of the octave (e.g. 600 ¢ for a half-octave period), or — crucially for this project — a **non-octave** interval.
 - The **generator** is the small interval you stack to walk through the scale within one period. The canonical generator is a **fifth** (~700 ¢). Stacking fifths and folding back into one octave (mod the period) is how you get all twelve chromatic notes of 12-TET, all 31 of 31-EDO, etc.
 
 **Non-octave periods are first-class here.** Bohlen-Pierce uses the **tritave** (3:1, ≈ 1901.955 ¢) as its period, divided into 13 equal steps (≈ 146.30 ¢ each) — *there is no octave in the scale at all* (MUSIC.md §2). Nothing in the lattice machinery cares: "period" is just "whichever interval the layout repeats at." Keep `period` a free parameter, never a hard-coded 1200.
 
 ### Algebraic picture
-
 A rank-2 tuning is the image of a map `ℤ² → ℝ`:
 
 ```
@@ -53,7 +48,6 @@ pitch(a, b) = a·P + b·g          (cents, relative to a reference pitch)
 ---
 
 ## 2. Why isomorphic shapes are tuning-invariant
-
 This is the conceptual heart, so go slowly.
 
 An **isomorphic keyboard** is a 2-D grid of keys where each of the two physical axes is assigned one lattice generator. Moving `+1` along axis u always means "+1 generator of type u," *regardless of where you are*. Formally the key grid is itself a `ℤ²` lattice, and the keyboard map is a **lattice homomorphism** onto the tuning lattice: it preserves addition of coordinates.

@@ -2,7 +2,7 @@
 
 This is the creative companion to `README.md`. The README is how the system is
 built; this is what you can *do* with it — the configurations, outputs, and
-performance modes, microtonal-first throughout.
+performance modes, omnitonal throughout (see the thesis below).
 
 The north star, stated once so it colours everything below: **one person playing
 the world as a single instrument.** You on the living-room floor, Lumatone glowing,
@@ -10,6 +10,49 @@ generating music *and* visuals *and* the board's own light in one gesture — th
 "Blade Runner schizophrenic maniac" performance rig, streamed to a small audience
 (5–50) via Twitch / YouTube / scrungus.fun. Not a club, not a platform: a friend
 playing piano at a house party, except the piano is also playing the room.
+
+---
+
+## The thesis: omnitonality
+
+Everything below is one idea wearing different clothes. The organizing principle —
+**omnitonality** — is that all pitch material belongs to a single continuous field:
+every tuning system, temperament, and intonation framework is part of the same
+infinite spectrum, available to be used, combined, or *dissolved into one another*
+without hierarchy or boundary. Tuning stops being a setting you commit to and
+becomes a dimension you *play*.
+
+Most microtonal tools make you pick a tuning — load 31-EDO, commit, perform. This
+instrument is built to do the opposite: to treat the space of *all* tunings as the
+playable surface. That's only possible because of one rigorous result — Sethares,
+Milne & Plamondon (the same lineage as the dissonance model in §7) showed that a
+continuously parameterized family of tunings can be mapped onto a button-field so
+the geometric shape of every interval stays constant across all keys *and* across
+the whole tuning continuum, which is exactly what makes dynamic, real-time retuning
+of all sounded notes possible. The omnitonality framework is the *aesthetic*
+articulation of that idea; the isomorphic board plus `ltnctl` is the *machine* that
+makes it performable.
+
+The thesis shows up three ways, and the rest of this doc is those three ways
+elaborated:
+
+- **Tuning as a continuous dimension, not a setting** (§2) — the tuning is software,
+  swappable, and *animatable*, so it can move during a performance.
+- **Tuning-as-modulation, played with the hands** (§1, §4) — because interval shapes
+  stay constant across the continuum, you can slide the tuning *underneath your
+  fingers* and keep playing the same shapes; the hand never relearns as the
+  temperament glides. Impossible on a piano; native here.
+- **The board as a map of the field, not a scale** (§7) — consonance lighting shows
+  where you are in an unbounded pitch-space and what's nearby, without imposing a
+  home key.
+
+> Provenance, honestly: "omnitonality" in this sense comes from a single
+> practitioner's framework (omnitonality.com), not established theory — in the
+> academic literature the word still mostly means Liszt's 12-tone "every note a
+> tonic" idea, which is a *smaller* concept. It's adopted here as *our* lens
+> precisely because it names what the instrument already does, and it rests on real
+> mathematics (the tuning-continua work above). Use it as an adopted framing, not a
+> citation.
 
 ---
 
@@ -26,14 +69,19 @@ surface as the instrument, which was the thing that hooked you in the first plac
 or scale shape is the *same shape* anywhere on the board — across keys, across
 octaves, **and across tunings.** Learn a shape once; it works in 12-TET, 19-EDO,
 31-EDO, or a Bohlen-Pierce scale unchanged. "Mistakes" land on harmonically
-adjacent keys, so they tend to sound consonant rather than wrong.
+adjacent keys, so they tend to sound consonant rather than wrong. This
+across-tunings invariance is the load-bearing fact for the whole omnitonal project:
+because the shape doesn't change when the tuning does, you can move *through* tunings
+mid-performance without your hands losing their place (§4).
 
 ---
 
-## 2. Tunings & layouts
+## 2. Tunings & layouts — the continuum
 
-`ltnctl` is the **tuning master** (MTS-ESP → Serum), so the tuning is software,
-swappable, and even *animatable* (see Drift, §4). The space:
+If omnitonality is the thesis, this is the axis it plays on. `ltnctl` is the
+**tuning master** (MTS-ESP → Serum), so the tuning is software, swappable, and even
+*animatable* (see Drift, §4) — a continuous dimension rather than a fixed choice.
+The space:
 
 - **Layouts:** Wicki-Hayden (melodic, whole-tone right-step — the default),
   Harmonic Table (chords cluster under the hand), Bosanquet, Classic (piano-like).
@@ -87,9 +135,12 @@ Three flavours:
   your hands rest.
 - **Layout mutation over a set.** The *mapping itself* is the mutable state. Over 40
   minutes the tuning imperceptibly morphs (12-TET → 19-EDO by the end), or the root
-  shifts, or zones rotate. Because the same node also drives LED feedback, **the
-  board visibly recolours as it drifts** — the instrument reconfigures under your
-  hands across the performance. The Editor literally cannot express this.
+  shifts, or zones rotate. This morphing *is* the central omnitonal gesture —
+  dissolving one tuning into another with no boundary between them, exactly what the
+  thesis describes, and playable precisely because the fingerings don't move while
+  the tuning does. Because the same node also drives LED feedback, **the board
+  visibly recolours as it drifts** — the instrument reconfigures under your hands
+  across the performance. The Editor literally cannot express this.
 - **State-dependent layout.** The clock is *musical state* arriving back over OSC —
   the board responds to what's actually playing. The richest version of this is the
   consonance-aware board (§7).
@@ -148,6 +199,10 @@ between what you play, what the system does, and what the keys show.
 
 The upgrade from *reactive* (light the notes currently sounding) to *suggestive*:
 **the board lights viable places to go next, and you can get creative with how.**
+Framed by the thesis, this isn't imposing a key or a hierarchy — it's drawing a
+*map of the continuous field*: where you are in an unbounded pitch-space and what's
+reachable from here. That distinction is what keeps a suggestion engine compatible
+with "no privileged centre."
 
 The catch that makes this interesting: the obvious version — function harmony,
 ii-V-I, neo-Riemannian moves — is **all 12-TET theory.** In 31-EDO or Bohlen-Pierce

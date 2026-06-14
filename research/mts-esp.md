@@ -39,7 +39,6 @@ The intended lifecycle: in your constructor/startup, call `MTS_CanRegisterMaster
 ## 2. Shared-memory broadcast / IPC; client query; 12-TET fallback
 
 The transport is the **shared dynamic library `libMTS`** itself. Two cases:
-
 - **Same process** (master and client in one host): `libMTS` is loaded once; the table is shared in-process. `MTS_SetNoteTunings` writes it; `MTS_NoteToFrequency` reads it.
 - **Cross process** (master in ltnctl, Serum in a separate DAW/host process): `libMTS` is built with **IPC** (shared memory + a small config file) so both processes see the same table. `MTS_HasIPC()` reports whether the installed `libMTS` is the IPC build. The open-source `.cpp` shims do **not** themselves create shared-memory regions — they call exported functions in `libMTS` that return pointers into `libMTS`-owned (and, in the IPC build, shared) memory. The shim caches those pointers.
 
@@ -51,7 +50,6 @@ The transport is the **shared dynamic library `libMTS`** itself. Two cases:
 **Fallback to 12-TET.** If `libMTS` is **not installed** or **no master is registered**, the client degrades cleanly: `MTS_HasMaster(client)` returns false, and the lookup functions return a precomputed standard equal-temperament table (`MTS_NoteToFrequency` → the 12-TET Hz for that note, `MTS_RetuningInSemitones` → 0.0, `MTS_RetuningAsRatio` → 1.0, `MTS_GetScaleName` → `"12-TET"`). This fallback is implemented in the open `Client/libMTSClient.cpp`, so **a client never crashes for lack of a master** — it just plays standard tuning. (Independently, a client can also be tuned by raw **MTS SysEx** — see [research/mts-sysex.md](mts-sysex.md) — via `MTS_ParseMIDIData`.)
 
 ## 3. Master API surface
-
 The single-channel master surface (one 128-note table):
 
 ```c
