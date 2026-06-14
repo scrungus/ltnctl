@@ -89,6 +89,11 @@ The space:
   Bohlen-Pierce; arbitrary just intonation lattices. The isomorphic shapes survive
   the tuning change — that's the wild part and the whole reason this instrument
   earns custom software.
+- **The headline is adaptive JI, not a fixed grid.** Pure intervals retuned
+  chord-by-chord, with the syntonic-comma *drift* a steerable parameter — the
+  "globally omnitonal palette, locally just" idea. EDO/meantone stay in the palette
+  and carry the invariance math, but dynamic just intonation is the thesis. See
+  [research/adaptive-just-intonation.md](research/adaptive-just-intonation.md).
 
 ---
 

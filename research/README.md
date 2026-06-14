@@ -33,11 +33,12 @@ Front-loaded **RESEARCH-zone** docs for the AI-off fluency project. This folder 
 |---|---|---|---|---|---|---|
 | [mts-sysex](./mts-sysex.md) | MIDI Tuning Standard SysEx (1992) + Pitch-Bend Fallback | TUTORING+REFERENCE | core #3 | complete | [mts-esp](./mts-esp.md), [iso-lattice-math](./iso-lattice-math.md) | none |
 | [consonance-model](./consonance-model.md) | Microtonal Consonance Modelling | TUTORING | core #7 | complete | [iso-lattice-math](./iso-lattice-math.md), [event-graph-arch](./event-graph-arch.md), [osc-integration](./osc-integration.md) | True sensory-dissonance curves are spectrum-dependent — parameterize on a target spectrum (Serum) rather than baking one in; note this. |
+| [adaptive-just-intonation](./adaptive-just-intonation.md) | Adaptive Just Intonation & Comma Drift | TUTORING | core (positioning) | complete | [iso-lattice-math](./iso-lattice-math.md), [consonance-model](./consonance-model.md), [mts-esp](./mts-esp.md) | none |
 | [startup-choreography](./startup-choreography.md) | Startup Choreography & Config Schema | REFERENCE+DECISION | P1 (gap) | complete | [mts-esp](./mts-esp.md), [clock-source](./clock-source.md), [lumatone-sysex](./lumatone-sysex.md), [embedded-scripting](./embedded-scripting.md) | Depends on the SysEx and clock-source decisions; mark anything contingent on those. |
 | [embedded-scripting](./embedded-scripting.md) | Embedded Rust Scripting & Hot-Reload (live coding) | DECISION-SUPPORT | P2 (gap) | complete | [event-graph-arch](./event-graph-arch.md), [startup-choreography](./startup-choreography.md) | none |
 | [record-replay-format](./record-replay-format.md) | Gesture Record/Replay File Format | DESIGN+DECISION | P2 (gap) | complete | [event-graph-arch](./event-graph-arch.md), [lumatone-midi-input](./lumatone-midi-input.md) | Couples to the HAND-CODED HexEvent shape; design to be robust to its evolution and note the dependency. |
 
-**Verification notes:** all 14 docs passed AI-OFF review (`ai_off_ok=true`); no doc is `needs-human-review`. Every verdict is `pass` or `pass-with-fixes`, and the residual items are tracked in-doc as explicitly marked gaps (notably the unpublished Lumatone poly-AT rate and the firmware-2.x SysEx opcode set).
+**Verification notes:** all 15 docs passed AI-OFF review (`ai_off_ok=true`); no doc is `needs-human-review`. Every verdict is `pass` or `pass-with-fixes`, and the residual items are tracked in-doc as explicitly marked gaps (notably the unpublished Lumatone poly-AT rate and the firmware-2.x SysEx opcode set). (The original 14 were batch-reviewed on 2026-06-11; **[adaptive-just-intonation](./adaptive-just-intonation.md)** was added 2026-06-14 and passed the same AI-off + numeric fact-check.)
 
 ---
 
