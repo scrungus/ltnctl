@@ -9,6 +9,9 @@ use crossterm::{
     terminal,
 };
 
+pub mod keymap;
+pub mod midi;
+
 pub fn read_char() -> io::Result<char> {
     loop {
         if let Event::Key(KeyEvent {
@@ -29,36 +32,23 @@ pub fn read_char() -> io::Result<char> {
     }
 }
 
-// pub fn read_line() -> io::Result<String> {
-//     let mut line = String::new();
-//     loop {
-//         if let Event::Key(KeyEvent {
-//             code,
-//             kind: KeyEventKind::Press,
-//             ..
-//         }) = event::read()?
-//         {
-//             match code {
-//                 KeyCode::Enter => {
-//                     break;
-//                 }
-//                 KeyCode::Char(c) => {
-//                     line.push(c);
-//                 }
-//                 _ => {}
-//             }
-//         }
-//     }
-//     Ok(line)
-// }
-
 fn main() -> io::Result<()> {
+    // Open the MIDI connection before touching the terminal, so a missing IAC
+    // port fails cleanly without leaving us stuck in raw mode.
+    let mut out = midi::MidiOut::open_iac()?;
+
     terminal::enable_raw_mode()?;
     loop {
         let code = read_char();
         match code {
-            Ok(_) => {
-                println!("{:?}\r", code);
+            Ok(c) => {
+                if let Some(note) = keymap::key_to_note(c) {
+                    // Don't `?` here: that would propagate past the
+                    // disable_raw_mode() below and leave the terminal broken.
+                    if let Err(e) = out.play(note) {
+                        println!("midi send error: {e}\r");
+                    }
+                }
             }
             Err(_) => {
                 println!("interrupted\r");
