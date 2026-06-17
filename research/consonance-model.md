@@ -32,7 +32,7 @@ The naive model — "small-integer ratios sound good, the rest sound bad" — is
 
 Sethares' central result: **for any tuning there exists a timbre that makes it sound consonant, and for any timbre there exists a tuning that fits it** [1][2]. Consonance is maximised when the partials of one note line up with the partials of the other — *coincidence of partials*. A harmonic spectrum (partials at 1f, 2f, 3f, …) coincides at small-integer ratios, which is *why* 12-TET-ish ratios sound good on harmonic instruments. Change the spectrum and the consonant intervals move.
 
-Two consequences that are load-bearing for ltnctl:
+Two consequences that are load-bearing for lumactl:
 
 1. **You cannot tabulate "the consonant intervals of 31-EDO" once.** They depend on what Serum is playing. The consonance-board model must take the *current spectrum* as input (§8, Blocked-on).
 2. **This is the microtonal opportunity, not a nuisance.** It is *why* Bohlen-Pierce works: BP's consonances (§5) are exactly the intervals where odd-harmonic timbres (clarinet, square wave) coincide. The board can find them from first principles, with no scale theory at all — which is the whole pitch of `MUSIC.md` §7.
@@ -183,7 +183,7 @@ The slogan: **delete the theory, keep the physics.** Function harmony is a layer
 
 When the tuning is **just intonation**, consonance has a *third* face that is purely geometric and free to compute: a JI pitch is an integer vector of prime exponents (the lattice coordinate from [iso-lattice-math.md](iso-lattice-math.md) §6), e.g. \(3/2 = (-1,1,0)\) over primes (2,3,5). "Harmonically related" then means **adjacent in the lattice** — one step along a prime axis is a multiply-by-that-prime, i.e. the *simplest possible* ratio change. This is Tymoczko's second conception (the Tonnetz / "tuning lattice") made literal [9]: the chromatic Tonnetz has pure fifths on one axis and pure major thirds on the other; neighbours are acoustically akin even when far apart in pitch.
 
-The beautiful part for ltnctl: **on a Harmonic-Table / Tonnetz layout the JI lattice *is* the board's physical geometry.** The map from the hex grid to the prime-exponent lattice is the affine map \(M\) from [iso-lattice-math.md](iso-lattice-math.md) §3. So "light the lattice neighbours of the current sonority" is a small, fixed neighbourhood scan in \((q,r)\) — a handful of hex offsets — and it is *visually* the local cluster around your hand. Geometric consonance, board geometry, and hand position collapse into one object. (Tenney height — \(\log(a\cdot b)\) for ratio \(a/b\) — gives a cheap scalar "complexity" to rank those neighbours, and it correlates with both entropy and lattice taxicab distance.)
+The beautiful part for lumactl: **on a Harmonic-Table / Tonnetz layout the JI lattice *is* the board's physical geometry.** The map from the hex grid to the prime-exponent lattice is the affine map \(M\) from [iso-lattice-math.md](iso-lattice-math.md) §3. So "light the lattice neighbours of the current sonority" is a small, fixed neighbourhood scan in \((q,r)\) — a handful of hex offsets — and it is *visually* the local cluster around your hand. Geometric consonance, board geometry, and hand position collapse into one object. (Tenney height — \(\log(a\cdot b)\) for ratio \(a/b\) — gives a cheap scalar "complexity" to rank those neighbours, and it correlates with both entropy and lattice taxicab distance.)
 
 ---
 
@@ -234,7 +234,7 @@ Design implications:
 - **Which physical distance is "smooth"?** On a Harmonic-Table layout, physical adjacency = acoustic affinity; on Wicki-Hayden, ≈ voice-leading smoothness (§4). Do you want the lighting metric to *follow the active layout*, or to always mean voice-leading regardless of axes?
 - **Amplitude weighting in Sethares:** \(\min(\ell_1,\ell_2)\) (book) vs product (paper)? Minor, but pick one and know why.
 - **Harmonic-entropy parameters:** \(\sigma\) (≈12 c vs ≈17 c) and Farey order — these shift which intervals read as consonant. Tune to taste against *your* tunings.
-- **Where does the "current spectrum" come from?** A per-patch declared partial list, an offline analysis of the Serum patch, or a coarse live spectral read? (Note: live audio analysis lives in TouchDesigner, *not* ltnctl — see [osc-integration.md](osc-integration.md) §6 / README "two parallel paths".)
+- **Where does the "current spectrum" come from?** A per-patch declared partial list, an offline analysis of the Serum patch, or a coarse live spectral read? (Note: live audio analysis lives in TouchDesigner, *not* lumactl — see [osc-integration.md](osc-integration.md) §6 / README "two parallel paths".)
 - **Triadic+ consonance:** the dyadic models above don't directly score 3+ note chords. Sum-of-pairwise dissonance extends naturally; harmonic entropy does not (Voronoi-cell generalisation is "work in progress" [8]). How far up the chord do you go?
 
 ## References

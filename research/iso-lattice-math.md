@@ -58,7 +58,7 @@ Two invariances fall straight out of that one fact:
 
 2. **Tuning invariance (same shape across tunings).** Now re-tune: change `P` and/or `g` to new real values `P'`, `g'`. The *coordinates* `(Δa, Δb)` of every chord shape are **unchanged** — they were integers, and integers don't depend on the cent-sizes. Only the *sounded* interval changes, from `Δa·P + Δb·g` to `Δa·P' + Δb·g'`. So the **fingering is invariant over a continuum of tunings**; you slide `g` from a 12-TET fifth (700 ¢) to a 31-EDO fifth (696.77 ¢) and the major chord under your hand is *still the same three keys*, just now sounding in 31-EDO. This is Milne–Sethares–Plamondon's "invariant fingering over a tuning continuum" [1][2].
 
-The reason it works is the decoupling in §1: **structure (integers) lives on the board; tuning (reals) lives in software.** ltnctl is exactly that split — the board is a dumb position sensor, all pitch lives in the tuning node (CLAUDE.md "dumb surface, smart software"). The board never needs reflashing to change tuning; you change two numbers.
+The reason it works is the decoupling in §1: **structure (integers) lives on the board; tuning (reals) lives in software.** lumactl is exactly that split — the board is a dumb position sensor, all pitch lives in the tuning node (CLAUDE.md "dumb surface, smart software"). The board never needs reflashing to change tuning; you change two numbers.
 
 > **The "syntonic" caveat — what invariance does *not* promise.** A given shape only keeps its *musical meaning* while the temperament's defining comma stays vanished. The fifth-generated meantone family is the **syntonic temperament**, in which the **syntonic comma 81/80 (≈ 21.5 ¢) is tempered out** — i.e. four fifths up *equals* a major third [1][3]. As you slide the generator, the shapes are invariant across the **valid 5-limit range** of the syntonic fifth, roughly **686 ¢ (7-EDO) to 720 ¢ (5-EDO)** [3]. Outside that window the major third stops being "four fifths," the comma un-vanishes, and a shape that was a major triad degenerates. Invariance is *within a temperament's valid range*, not literally all tunings. Wicki-Hayden is specifically optimal across the whole valid syntonic range [4].
 
@@ -72,7 +72,7 @@ A hex grid is addressed by **axial coordinates** `(q, r)` — two integer axes 6
 
 ### From raw addressing to `(q,r)`
 
-ltnctl treats the Lumatone as 280 keys each reporting a unique `(note, channel)` that encodes **position only** (CLAUDE.md). Ingest inverts that convention — `key_index = (channel−1)·128 + note`, then `key_index → (q,r)` via a small fixed table/formula. **That decode is DELEGATABLE and documented in [research/lumatone-midi-input.md](lumatone-midi-input.md)** — it is *not* the lattice math. By the time pitch logic runs, you have clean integer `(q,r)`.
+lumactl treats the Lumatone as 280 keys each reporting a unique `(note, channel)` that encodes **position only** (CLAUDE.md). Ingest inverts that convention — `key_index = (channel−1)·128 + note`, then `key_index → (q,r)` via a small fixed table/formula. **That decode is DELEGATABLE and documented in [research/lumatone-midi-input.md](lumatone-midi-input.md)** — it is *not* the lattice math. By the time pitch logic runs, you have clean integer `(q,r)`.
 
 ### The affine map `(q,r) → lattice coordinate`
 

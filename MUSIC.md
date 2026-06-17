@@ -1,4 +1,4 @@
-# MUSIC.md — what `ltnctl` is *for*
+# MUSIC.md — what `lumactl` is *for*
 
 This is the creative companion to `README.md`. The README is how the system is
 built; this is what you can *do* with it — the configurations, outputs, and
@@ -30,7 +30,7 @@ continuously parameterized family of tunings can be mapped onto a button-field s
 the geometric shape of every interval stays constant across all keys *and* across
 the whole tuning continuum, which is exactly what makes dynamic, real-time retuning
 of all sounded notes possible. The omnitonality framework is the *aesthetic*
-articulation of that idea; the isomorphic board plus `ltnctl` is the *machine* that
+articulation of that idea; the isomorphic board plus `lumactl` is the *machine* that
 makes it performable.
 
 The thesis shows up three ways, and the rest of this doc is those three ways
@@ -78,7 +78,7 @@ mid-performance without your hands losing their place (§4).
 
 ## 2. Tunings & layouts — the continuum
 
-If omnitonality is the thesis, this is the axis it plays on. `ltnctl` is the
+If omnitonality is the thesis, this is the axis it plays on. `lumactl` is the
 **tuning master** (MTS-ESP → Serum), so the tuning is software, swappable, and even
 *animatable* (see Drift, §4) — a continuous dimension rather than a fixed choice.
 The space:
@@ -166,14 +166,14 @@ in OBS, each with its own transformation.
 There are two ways visuals can move, and they capture genuinely different
 information (see `README.md` for the signal-topology version):
 
-- **Gesture-driven (OSC, from ltnctl)** reacts to **the act** — what you did,
+- **Gesture-driven (OSC, from lumactl)** reacts to **the act** — what you did,
   instantly, before the sound even exists. It's tight (a particle bursts *on* the
   keystroke, not 20 ms behind a smeared FFT), separable (aftertouch → fog, filter →
   camera, independently — nothing is summed), and it can carry **silent gestures**
   (a held pressure that drives only a visual, making no sound at all). This is the
   *lock* between hand and image — the thing that makes it feel like you're *playing*
   the visuals, not the visuals chasing the audio.
-- **Sound-reactive (audio → TD spectrum, not through ltnctl)** reacts to **the
+- **Sound-reactive (audio → TD spectrum, not through lumactl)** reacts to **the
   result** — bass energy, brightness, the resonant howl a high-resonance filter
   produces that your control values didn't explicitly contain. It's about what it
   *sounds like*, including emergent stuff you didn't directly control.
@@ -254,7 +254,7 @@ so this is genuinely open ground.
 
 ## 9. Where this sits in the larger practice
 
-`ltnctl` is the routing brain of the **Lumatone + Ableton + TouchDesigner**
+`lumactl` is the routing brain of the **Lumatone + Ableton + TouchDesigner**
 performance rig — the near-term, solo-buildable thing (months to a streamable
 prototype), separate from the long-arc K-Scape / full-dive vision. Some of the
 Heart's conceptual DNA persists here: the DJ-plays-the-world architecture, world-

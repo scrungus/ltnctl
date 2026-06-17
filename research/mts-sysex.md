@@ -81,7 +81,7 @@ Total payload is fixed: `5 + 16 + 384 + 1` = 406 bytes between `F0` and `F7`. Ev
 
 **Checksum.** XOR every byte from the ID through the last frequency byte — i.e. `7E`, device ID, `08`, `01`, `tt`, the 16 name bytes, and all 384 frequency bytes — then `& 0x7F` so the result is a legal 7-bit data byte. The `F0`, the checksum itself, and `F7` are excluded. (Sources differ slightly on whether the `7E` ID byte is included; the MMA definition includes it. If a device rejects your dump, that off-by-one in the XOR range is the first thing to check.)
 
-The pairing: `7E … 08 00 tt F7` is the **request** ("dump me program *tt*"); the device answers with the `01` reply above. ltnctl as a *sender* never needs the request — it pushes tables, it doesn't ask for them.
+The pairing: `7E … 08 00 tt F7` is the **request** ("dump me program *tt*"); the device answers with the `01` reply above. lumactl as a *sender* never needs the request — it pushes tables, it doesn't ask for them.
 
 ---
 
@@ -104,7 +104,7 @@ F0  7F  <device ID>  08  02  tt  ll  [kk xx yy zz] [kk xx yy zz] ...  F7
 
 So one message carries `ll` independent `[kk xx yy zz]` records. The **non-real-time** sibling (`7E … 08 07`) inserts a bank byte and means "store these edits"; the real-time `02` means "apply now," which is how a master can *glide* a held note by repeatedly resending its `[kk xx yy zz]` with a moving frequency.
 
-**Why this matters for ltnctl's hot path:** the real-time Single Note Change is the closest MTS-SysEx analogue to per-note attack microtuning, but it has the same cross-process ordering hazard noted for MTS-ESP table writes in [research/mts-esp.md](mts-esp.md) §6 — the retune and the note-on are *separate* events, and a synth may apply them in either order. For sample-accurate per-note pitch, the pitch-bend fallback (§7), which carries pitch *with* the note, is more reliable.
+**Why this matters for lumactl's hot path:** the real-time Single Note Change is the closest MTS-SysEx analogue to per-note attack microtuning, but it has the same cross-process ordering hazard noted for MTS-ESP table writes in [research/mts-esp.md](mts-esp.md) §6 — the retune and the note-on are *separate* events, and a synth may apply them in either order. For sample-accurate per-note pitch, the pitch-bend fallback (§7), which carries pitch *with* the note, is more reliable.
 
 ---
 
@@ -154,7 +154,7 @@ Target: a **5/4 just major third** above middle C (261.6256 Hz). f = 261.6256 ×
 
 A second sanity check: middle C itself (261.6256 Hz) → `v = 60.000`, `xx = 60 = 0x3C`, `F14 = 0` → **`3C 00 00`**; and A440 → `v = 69.000` → **`45 00 00`**. Exact 12-TET notes always land on `xx 00 00`.
 
-For ltnctl this is exactly the bridge from [research/iso-lattice-math.md](iso-lattice-math.md): the lattice produces a pitch in cents (or Hz); `v(f)` turns that into the 3-byte word, with `xx` being the integer semitone and `(yy,zz)` the fractional remainder.
+For lumactl this is exactly the bridge from [research/iso-lattice-math.md](iso-lattice-math.md): the lattice produces a pitch in cents (or Hz); `v(f)` turns that into the 3-byte word, with `xx` being the integer semitone and `(yy,zz)` the fractional remainder.
 
 ---
 
@@ -181,7 +181,7 @@ F0  7F  <dev>  08  09  bb1 bb2 bb3   D0 D0' ... D11 D11' F7     (2-byte form)
 
 **2-byte form data** `D D'` per pitch class: a 14-bit value (MSB then LSB), where **`0x2000` (i.e. bytes `40 00`) = 0 cents**, `0x0000` = −100 cents, `0x3FFF` ≈ +100 cents → range **±100 cents** at resolution `200 / 2^14 ≈ 0.0122 cents`. (Note this is *twice* the bulk-dump LSB size because the field spans 200 cents, not 100.)
 
-**Hard limitation for ltnctl:** Scale/Octave tuning is **octave-periodic and only 12 classes wide**. It cannot express an isomorphic lattice whose pitches don't fold into 12 per-octave classes (any EDO ≠ 12, any non-octave period, any JI comma drift). It is useful only as a degenerate fallback for a 12-note subset; the **Bulk Dump** (128 arbitrary frequencies) or **MTS-ESP** (128/channel, re-pushable) are the only MTS routes that can carry a general Lumatone tuning. Don't design around Scale/Octave.
+**Hard limitation for lumactl:** Scale/Octave tuning is **octave-periodic and only 12 classes wide**. It cannot express an isomorphic lattice whose pitches don't fold into 12 per-octave classes (any EDO ≠ 12, any non-octave period, any JI comma drift). It is useful only as a degenerate fallback for a 12-note subset; the **Bulk Dump** (128 arbitrary frequencies) or **MTS-ESP** (128/channel, re-pushable) are the only MTS routes that can carry a general Lumatone tuning. Don't design around Scale/Octave.
 
 ---
 
@@ -218,7 +218,7 @@ Sending the bend *before* the note-on matters: if the note sounds at the carrier
 
 **The polyphony ceiling — the catch.** Because pitch-bend is *per channel*, and each simultaneously sounding note needs its *own* bend, **you get at most 16 distinct simultaneous pitches** (15 under MPE, which reserves channel 1). Two keys that happen to share a pitch can share a channel; two distinct pitches cannot. For the Lumatone's 280 keys this is fine for *played* polyphony (you don't hold 280 keys), but it is a hard wall for anything that wants many independent voices at once. It is the opposite trade from MTS-ESP/Bulk-Dump (which tune *all* 128/280 note numbers up front but can't retune two voices on the same note number independently).
 
-**When ltnctl would use it.**
+**When lumactl would use it.**
 - Against a plain synth with **no MTS-ESP and no MTS SysEx** — the only universal microtuning route.
 - As a **baseline to develop and latency-test the spine** before the MTS-ESP path matures (`CLAUDE.md`), since it needs no `libMTS`, no shared memory, just MIDI out.
 - When you need **sample-accurate per-note attack pitch**: bend+note is one ordered MIDI burst on one channel, with none of the cross-process ordering hazard of an out-of-band table write ([research/mts-esp.md](mts-esp.md) §6).

@@ -26,7 +26,7 @@ There are two distinct ways a key is "addressed," and the ingest layer only sees
 |---|---|---|
 | Used by | SysEx key-config commands (`CHANGE_KEY_NOTE 0x00`, `SET_KEY_COLOUR 0x01`, …) | The note/poly-AT/CC messages the board emits when you play |
 | Address | `(board index 1–5, key index 0–55)` | `(note 0–127, channel 1–16)` |
-| Who sets it | ltnctl, once, on startup (the "raw layout" push) | Whatever `(note, channel)` you stored in that physical key |
+| Who sets it | lumactl, once, on startup (the "raw layout" push) | Whatever `(note, channel)` you stored in that physical key |
 | Who decodes it | the SysEx layer (see `research/lumatone-sysex.md`) | the MIDI ingest layer (this doc) |
 
 The board's firmware header confirms the physical side: the SysEx frame carries a board-index byte (at message offset `BOARD_IND` = 0x3; its value selects a physical board, `BOARD_OCT_1..5` = boards 1–5, with `BOARD_SERVER` = 0 reserved for global/server commands) and each board holds 56 keys (`BoardGeometry.cpp` builds the "56-key subset" lines; `RESET_BOARD_KEYS`, per-board GET/SET commands all key off the board index). **The note-on a key produces, however, is entirely the `(note, channel)` you wrote into it** — the firmware does no position-to-pitch logic. That is exactly the "dumb surface, smart software" model from `CLAUDE.md`.
@@ -67,7 +67,7 @@ So 280 keys pack densely into **channels 1–3** (channel 3 uses only notes 0–
 
 The official Lumatone Editor's *Auto-Incrementing Channels and Notes* tool builds layouts the other way: you set a starting note, **"Notes-Per-Click"** bumps the note as you click keys, and **"Channels, After Note #"** rolls to the next channel after a threshold. The manual's worked example uses **56** as that threshold, so section 1 → channel 1, section 2 → channel 2, …, section 5 → channel 5, each holding 56 keys. The manual even adds a tip: *incrementing the channel based on the size of your tuning, rather than the full 128-note range, can make tuning/mapping coordination easier.*
 
-Both are valid raw layouts; **ltnctl owns the choice because it generates and pushes the layout** (it is not bound to the Editor). The trade is: `(channel−1)×128+note` is dense (3 channels, trivial `divmod`) but its channel boundaries don't line up with the physical 56-key boards; the 56-per-channel scheme makes **channel == board/section**, leaves note headroom for transpose, and matches the firmware's physical board index — at the cost of "spending" 5 channels instead of 3. (This is surfaced as an Open Question, not decided here.)
+Both are valid raw layouts; **lumactl owns the choice because it generates and pushes the layout** (it is not bound to the Editor). The trade is: `(channel−1)×128+note` is dense (3 channels, trivial `divmod`) but its channel boundaries don't line up with the physical 56-key boards; the 56-per-channel scheme makes **channel == board/section**, leaves note headroom for transpose, and matches the firmware's physical board index — at the cost of "spending" 5 channels instead of 3. (This is surfaced as an Open Question, not decided here.)
 
 ### Invariant that matters for ingest
 
@@ -109,9 +109,9 @@ The firmware key-type enum is authoritative: `noteOnNoteOff = 1`, `continuousCon
 - **Note On/Off** — the default. Press → `0x9n note vel`; release → `0x8n note vel` (or note-on with velocity 0). Velocity-sensitive.
 - **Continuous Controller (CC)** — the key acts as a **bidirectional fader**: it "continuously reads the position of the key," sending **1 at the top position and 127 fully depressed**. Configured with a CC number + channel; on the wire it is `0xBn controller value`. Good for filter cutoff, expression, volume, etc.
 - **Lumatouch** — a **hybrid**: behaves as a Note On/Off key until you press *past* the aftertouch threshold, at which point the key "converts to a continuous controller, allowing the performer to control their chosen aftertouch parameter across the full range of key travel." **Requires polyphonic aftertouch enabled**; if it isn't, Lumatouch keys silently revert to Note On/Off. A `SET_LUMATOUCH_NOTE_OFF_DELAY 0x41` governs how the note-off is timed after release.
-- **Velocity Sensitivity** — all 280 keys are velocity-sensitive; the velocity *curve* is per-mapping and editable (firmware `SET_VELOCITY_CONFIG`/`SET_VELOCITY_INTERVALS`). Ingest just receives the resulting 0–127 velocity; curve shaping happened in firmware (a *second*, optional velocity-shaping node in ltnctl is a separate, delegatable concern once the `Node` trait exists).
+- **Velocity Sensitivity** — all 280 keys are velocity-sensitive; the velocity *curve* is per-mapping and editable (firmware `SET_VELOCITY_CONFIG`/`SET_VELOCITY_INTERVALS`). Ingest just receives the resulting 0–127 velocity; curve shaping happened in firmware (a *second*, optional velocity-shaping node in lumactl is a separate, delegatable concern once the `Node` trait exists).
 
-For ingest, the key types collapse to **two wire shapes**: note-style messages (`0x8n/0x9n/0xAn`, addressed by note) and CC messages (`0xBn`, addressed by CC number). The *type* of a key is layout metadata ltnctl already knows from the layout it pushed; it need not be re-derived from the wire.
+For ingest, the key types collapse to **two wire shapes**: note-style messages (`0x8n/0x9n/0xAn`, addressed by note) and CC messages (`0xBn`, addressed by CC number). The *type* of a key is layout metadata lumactl already knows from the layout it pushed; it need not be re-derived from the wire.
 
 ## 5. Channel usage across the board & what the host sees
 

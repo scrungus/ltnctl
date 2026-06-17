@@ -11,7 +11,7 @@
 
 - `tick(clock)` is the **proactive** hook (MUSIC §4): it lets drift/generative and state-dependent nodes evolve *while your hands are still*. It is **not** on the key-to-sound critical path, so the <10 ms / p99 latency contract is indifferent to which clock you pick.
 - The real axis of the decision is **capability vs complexity**, not latency. A local periodic clock buys nothing musical but costs nothing. Ableton Link buys *shared tempo + phase with Ableton and peers* but adds a C++/FFI dependency, a network thread, UDP multicast discovery, and wifi-scale jitter.
-- ltnctl is MIDI/OSC middleware — **it hosts no audio device**, so "audio-buffer boundary" literally means *a free-running monotonic timer thread*, not a real audio callback. Treat Option A as "a local periodic tick"; its resolution is tied to the interval you choose, the same way a plugin's tick resolution is tied to buffer size.
+- lumactl is MIDI/OSC middleware — **it hosts no audio device**, so "audio-buffer boundary" literally means *a free-running monotonic timer thread*, not a real audio callback. Treat Option A as "a local periodic tick"; its resolution is tied to the interval you choose, the same way a plugin's tick resolution is tied to buffer size.
 - **Recommendation:** ship Option A (local monotonic cadence thread, off-spine) for the foundational drift nodes. Define the `tick(clock)` *clock value* as an abstraction rich enough to carry musical position later, so Link slots in behind the same contract in Phase C — when a feature (quantized layout mutation, "now playing", consonance sync) actually needs shared phase. Earn Link; don't pre-build it.
 - A third source already exists in the architecture: the **OSC musical-state back-channel** from Ableton/TD (README I/O table). For "state-dependent layout" that is often the right clock, and it overlaps part of what Link offers.
 
@@ -36,7 +36,7 @@ Two structural facts that de-risk everything below:
 
 ## 2. Option A — local periodic clock ("audio-buffer boundary")
 
-In a hosted audio plugin, `tick()` is naturally driven once per audio buffer: the host hands you a buffer, you advance state, you fill samples. Free, regular, hardware-locked, and *local*. ltnctl is not a plugin and opens no audio device, so the faithful analog is a **dedicated monotonic-timer thread** that wakes every *T* and calls `tick()` on the registered nodes. (You would only ever open an audio device to *get a clock* if you had a reason to — you don't; that would add a buffer's worth of latency and a `cpal` dependency for nothing.)
+In a hosted audio plugin, `tick()` is naturally driven once per audio buffer: the host hands you a buffer, you advance state, you fill samples. Free, regular, hardware-locked, and *local*. lumactl is not a plugin and opens no audio device, so the faithful analog is a **dedicated monotonic-timer thread** that wakes every *T* and calls `tick()` on the registered nodes. (You would only ever open an audio device to *get a clock* if you had a reason to — you don't; that would add a buffer's worth of latency and a `cpal` dependency for nothing.)
 
 Properties:
 
@@ -48,7 +48,7 @@ Properties:
 
 What it **cannot** do: it has no idea what tempo Ableton is at, what beat it's on, or whether transport is rolling. A mutation scheduled "on the next downbeat" is impossible without that information. That is exactly and only what Option B adds.
 
-There is a sample-clock-vs-system-clock subtlety worth naming even though it does not bite ltnctl: audio hardware crystals drift (~±100 ppm is typical), so over a long set the *audio* timeline and the *system* timeline diverge slowly. Because ltnctl's drift nodes run on the system monotonic clock and never touch sample time, this divergence is invisible to Option A. It becomes relevant only the moment you want to align to Ableton's musical grid — which, again, is Option B's job, and Link solves it with a `HostTimeFilter` (see below).
+There is a sample-clock-vs-system-clock subtlety worth naming even though it does not bite lumactl: audio hardware crystals drift (~±100 ppm is typical), so over a long set the *audio* timeline and the *system* timeline diverge slowly. Because lumactl's drift nodes run on the system monotonic clock and never touch sample time, this divergence is invisible to Option A. It becomes relevant only the moment you want to align to Ableton's musical grid — which, again, is Option B's job, and Link solves it with a `HostTimeFilter` (see below).
 
 ## 3. Option B — Ableton Link
 
@@ -60,7 +60,7 @@ The data model is a *session state* — conceptually a triple `(beat, time, temp
 - `tempo()` / `setTempo()`, `isPlaying()` / `setIsPlaying()`, `numPeers()`.
 - `clock()` and a `HostTimeFilter` that runs a **512-point linear regression** between sample time and host time so audio-callback timestamps are accurate despite buffer jitter.
 
-What it buys ltnctl:
+What it buys lumactl:
 
 - **Tempo + phase shared with Ableton and any Link peer.** Layout mutations can land on the downbeat. "Now playing" lighting and consonance suggestions can be phase-accurate. Drift can breathe *in tempo*. This is the only way to get true musical alignment without parsing MIDI clock.
 - **Quantized launch** — start a generative process on the next bar with a count-in, the standard Link UX.
@@ -86,9 +86,9 @@ What it costs:
 
 The load-bearing observation: **neither option touches the latency contract, provided the tick consumer stays off the spine.** The spine is `MIDI in → tuning → MTS-ESP → MIDI out`, allocation-/lock-/syscall-free, and its instruction stream is fixed by the *serial* nodes only. A drift node's `tick()` runs on the cadence thread (a rib-class, non-RT thread); when it changes state, it publishes a snapshot that the spine's tuning node reads lock-free. So adding *either* clock leaves "add a rib → spine p99 unchanged" intact — which is the thesis you're trying to prove (README, *Latency model & the proof*).
 
-Where Link *could* hurt you is only if you let it: reading session state from the spine thread, or worse, blocking the spine on a non-RT Link call. The rule writes itself — **Link lives on the cadence/app thread, never on the spine.** Its RT-safe `phaseAtTime`/`clock()` reads exist mainly for apps that *are* the audio host; ltnctl isn't, so it doesn't need them inline.
+Where Link *could* hurt you is only if you let it: reading session state from the spine thread, or worse, blocking the spine on a non-RT Link call. The rule writes itself — **Link lives on the cadence/app thread, never on the spine.** Its RT-safe `phaseAtTime`/`clock()` reads exist mainly for apps that *are* the audio host; lumactl isn't, so it doesn't need them inline.
 
-Relationship to the OSC ribs ([osc-integration.md](osc-integration.md)): the architecture already has an **Ableton/TD → ltnctl OSC back-channel** (README I/O table) for "musical-state back-channel (e.g. current harmony)." That is a *third* clock source and, for the *state-dependent layout* / consonance use cases, often the right one — it can carry arbitrary musical state Link cannot (what chord is sounding), and Ableton can also push transport/beat over OSC via Max for Live. Link's narrow advantage over the OSC back-channel is **precise, low-jitter, sample-aligned phase** without you building a transport-tracking protocol on top of OSC. If you only ever need "react to the current harmony," OSC suffices; if you need "fire exactly on the downbeat," Link earns its keep.
+Relationship to the OSC ribs ([osc-integration.md](osc-integration.md)): the architecture already has an **Ableton/TD → lumactl OSC back-channel** (README I/O table) for "musical-state back-channel (e.g. current harmony)." That is a *third* clock source and, for the *state-dependent layout* / consonance use cases, often the right one — it can carry arbitrary musical state Link cannot (what chord is sounding), and Ableton can also push transport/beat over OSC via Max for Live. Link's narrow advantage over the OSC back-channel is **precise, low-jitter, sample-aligned phase** without you building a transport-tracking protocol on top of OSC. If you only ever need "react to the current harmony," OSC suffices; if you need "fire exactly on the downbeat," Link earns its keep.
 
 ## 5. Recommendation, and what it implies for `tick(clock)`
 

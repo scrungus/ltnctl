@@ -1,11 +1,11 @@
-# CLAUDE.md — Agent guide for `ltnctl`
+# CLAUDE.md — Agent guide for `lumactl`
 
 > This file is read by an AI coding agent (Fable 5) working on this repo.
 > Its single most important job is to tell you **what NOT to write**.
 
 ## What this project is
 
-`ltnctl` is a custom real-time middleware that sits between a Lumatone (280-key
+`lumactl` is a custom real-time middleware that sits between a Lumatone (280-key
 isomorphic hex MIDI controller) and a stack of downstream targets (Serum via
 MTS-ESP, TouchDesigner via OSC, the Lumatone's own LEDs via SysEx). It transforms
 a stream of gestures into coordinated multi-modal output. Architecturally it is a
@@ -15,22 +15,22 @@ architecture and `MUSIC.md` for the creative intent.
 
 ## Board model: dumb surface, smart software
 
-ltnctl treats the Lumatone as a **raw 280-key position sensor with an RGB display**,
+lumactl treats the Lumatone as a **raw 280-key position sensor with an RGB display**,
 not as an instrument that knows its own tuning. The board is configured once — over
 SysEx, on startup — with a **"raw layout"**: each key reports a unique
 `(note, channel)` that encodes *position only*, no pitch or scale (280 keys exceed
 the 128 notes per MIDI channel, so channels are used purely as an address extension,
 e.g. `key_index = (channel − 1) × 128 + note`). **All** musical meaning — tuning,
-zones, drift, consonance lighting — lives in ltnctl. This is the single-source-of-
-truth architecture; do **not** split musical logic between board firmware and ltnctl.
+zones, drift, consonance lighting — lives in lumactl. This is the single-source-of-
+truth architecture; do **not** split musical logic between board firmware and lumactl.
 
 Consequences that matter for what you build:
-- ltnctl talks to the board over **MIDI in + SysEx out**, *never through a `.ltn`
+- lumactl talks to the board over **MIDI in + SysEx out**, *never through a `.ltn`
   file.* There is no `.ltn` parsing in this project.
-- The board's input job is reduced to addressing; ltnctl decodes
+- The board's input job is reduced to addressing; lumactl decodes
   `(note, channel) → hex → (q, r)` and owns everything after.
-- The raw layout can be **generated and pushed by ltnctl over SysEx on startup**, so
-  the board is always in the state ltnctl expects rather than trusting whatever was
+- The raw layout can be **generated and pushed by lumactl over SysEx on startup**, so
+  the board is always in the state lumactl expects rather than trusting whatever was
   last loaded by the official Editor.
 
 ## Prime directive: this is an AI-OFF fluency project
@@ -125,11 +125,11 @@ it's his.
 Highest-leverage use of the frontier window. Produce reference docs and
 derivations; do not produce the implementation.
 
-1. **Lumatone SysEx command set.** The protocol ltnctl *actually* uses to talk to
+1. **Lumatone SysEx command set.** The protocol lumactl *actually* uses to talk to
    the board: per-key RGB LED control (for the live feedback rib) and the config
    commands (set a key's channel/note/function) needed to write the raw layout on
    startup. Assemble the opcode/command reference into one doc. **This replaces the
-   old `.ltn`-file research** — ltnctl never parses `.ltn`; the board is driven over
+   old `.ltn`-file research** — lumactl never parses `.ltn`; the board is driven over
    SysEx. (The `.ltn` *file* is at most a footnote: you could hand-author a raw
    layout in the official Editor once, but generating + pushing it over SysEx is
    cleaner and removes the file from the project entirely.)

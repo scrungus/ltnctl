@@ -10,22 +10,22 @@
 ## TL;DR
 - **Framing:** `F0` + manufacturer ID **`00 21 50`** + `boardIndex` + `commandByte` + payload + `F7`. The common command is **11 bytes on the wire** (9 data bytes between `F0`/`F7`). **No checksum** in the reference implementation.
 - **Addressing:** 5 "octave boards" (sections), `boardIndex` **`0x01`–`0x05`** (`0x00` = server/global). **56 keys/board**, `keyIndex` `0`–`55`. 5 × 56 = **280 keys**. Linear index = `(boardIndex−1)·56 + keyIndex`.
-- **Key config:** `CHANGE_KEY_NOTE = 0x00` sets a key's `(note/CC#, channel, keyType)` in one message. This is the primitive ltnctl uses to push the raw addressing layout on startup.
+- **Key config:** `CHANGE_KEY_NOTE = 0x00` sets a key's `(note/CC#, channel, keyType)` in one message. This is the primitive lumactl uses to push the raw addressing layout on startup.
 - **LED:** `SET_KEY_COLOUR = 0x01`. Modern firmware (≥1.0.11) uses a **12-byte extended form** carrying full **8-bit RGB split into nibble pairs** (MIDI data bytes are 7-bit, so each channel rides as `value>>4` + `value&0xF`). **No batch command exists** in the reference firmware — a full-keyboard refresh is **280 individual messages**.
-- **The board is a dumb surface.** Palettes (`.ltp`) and `.ltn` files are *editor-side only*; the board only ever receives literal per-key `(note, channel, keyType)` and per-key `(R, G, B)`. Single source of truth stays in ltnctl.
+- **The board is a dumb surface.** Palettes (`.ltp`) and `.ltn` files are *editor-side only*; the board only ever receives literal per-key `(note, channel, keyType)` and per-key `(R, G, B)`. Single source of truth stays in lumactl.
 - This doc specifies the wire contract only. The **raw-layout generator** and the **LED sink** are DELEGATABLE and are *not* implemented here — see §6.
 
 ---
 
 ## 1. SysEx message framing
 
-Every message ltnctl sends is a standard MIDI System Exclusive frame: a leading `F0`, a manufacturer ID, a body, and a trailing `F7`. The Lumatone uses a **3-byte extended manufacturer ID**:
+Every message lumactl sends is a standard MIDI System Exclusive frame: a leading `F0`, a manufacturer ID, a body, and a trailing `F7`. The Lumatone uses a **3-byte extended manufacturer ID**:
 
 ```
 MANUFACTURER_ID = 0x00 0x21 0x50
 ```
 
-(The `0x00` prefix signals a 3-byte ID per the MIDI spec; `0x21 0x50` is the vendor-specific pair the firmware matches on. Note: this ID does **not** appear in the public MMA/StudioCode manufacturer tables in the `00 21 4F`–`00 21 51` neighbourhood — treat the formal registration as a minor gap, §7. What matters operationally is that the firmware *accepts* `00 21 50` and ltnctl must send exactly those bytes.)
+(The `0x00` prefix signals a 3-byte ID per the MIDI spec; `0x21 0x50` is the vendor-specific pair the firmware matches on. Note: this ID does **not** appear in the public MMA/StudioCode manufacturer tables in the `00 21 4F`–`00 21 51` neighbourhood — treat the formal registration as a minor gap, §7. What matters operationally is that the firmware *accepts* `00 21 50` and lumactl must send exactly those bytes.)
 
 **Data-array byte offsets** (index `0` = first byte *after* `F0`), named exactly as the reference header defines them:
 
@@ -83,11 +83,11 @@ BOARD_OCT_5  = 0x05
 - **`boardIndex`** in a command is **1-based** for the five playing sections (`0x01`–`0x05`); `0x00` addresses the controller globally (used by `SAVE_PROGRAM`, macro-button colours, calibration, etc.).
 - **`keyIndex`** is `0`–`55` *within* a board. Production firmware (≥1.0.3) reports `octaveSize = 56`; the oldest "55-key" prototype firmware used 55. Assume **56**.
 - **Total = 5 × 56 = 280 keys.**
-- **Linear key index** (the single id ltnctl will likely key its tables on): `key_index = (boardIndex − 1) · 56 + keyIndex`, range `0`–`279`.
+- **Linear key index** (the single id lumactl will likely key its tables on): `key_index = (boardIndex − 1) · 56 + keyIndex`, range `0`–`279`.
 
-> **Off-by-one trap.** The editor's `.ltn` *file* numbers its sections `[Board0]`…`[Board4]` (0-based), but the **SysEx `boardIndex` is 1-based** (`0x01`–`0x05`). ltnctl never parses `.ltn` (CLAUDE.md), so the only numbering that matters on the wire is **1-based**. Flagged so the generator (§6) doesn't inherit the file's 0-based convention by accident.
+> **Off-by-one trap.** The editor's `.ltn` *file* numbers its sections `[Board0]`…`[Board4]` (0-based), but the **SysEx `boardIndex` is 1-based** (`0x01`–`0x05`). lumactl never parses `.ltn` (CLAUDE.md), so the only numbering that matters on the wire is **1-based**. Flagged so the generator (§6) doesn't inherit the file's 0-based convention by accident.
 
-There is no single "key 0–279" address byte in the protocol — every command targets `(boardIndex, keyIndex)`. The flattening above is ltnctl's convenience, applied at the generator boundary.
+There is no single "key 0–279" address byte in the protocol — every command targets `(boardIndex, keyIndex)`. The flattening above is lumactl's convenience, applied at the generator boundary.
 
 ---
 
@@ -111,7 +111,7 @@ One message fully configures a key's MIDI behaviour. Data-byte layout:
 | Value | Name | Behaviour |
 |---|---|---|
 | `0` | `disabledDefault` | key inert (default) |
-| `1` | `noteOnNoteOff` | **standard note key** — what ltnctl's raw layout uses |
+| `1` | `noteOnNoteOff` | **standard note key** — what lumactl's raw layout uses |
 | `2` | `continuousController` | emits CC (the fader/expression key mode) |
 | `3` | `lumaTouch` | LumaTouch expressive mode |
 | `4` | `disabled` | explicitly disabled |
@@ -127,8 +127,8 @@ wire: F0  00 21 50  01  00  05  3C  02  01  F7        (11 bytes)
 ```
 
 **Related global commands** (board `0x00`, not per-key):
-- `SAVE_PROGRAM = 0x02` — persist the current mapping to a preset slot (arg: preset index `0`–`9`). Optional for ltnctl, which re-pushes on every startup; see §5.
-- The full `GET_*` read-back set (`GET_NOTE_CONFIG = 0x17`, `GET_CHANNEL_CONFIG = 0x16`, `GET_KEYTYPE_CONFIG = 0x18`, the three `GET_*_LED_CONFIG = 0x13/0x14/0x15`, etc.) lets ltnctl *verify* what's on the board. Read parsing is an input-side concern (research/lumatone-midi-input.md); ltnctl's design treats them as optional confirmation, since it owns the truth.
+- `SAVE_PROGRAM = 0x02` — persist the current mapping to a preset slot (arg: preset index `0`–`9`). Optional for lumactl, which re-pushes on every startup; see §5.
+- The full `GET_*` read-back set (`GET_NOTE_CONFIG = 0x17`, `GET_CHANNEL_CONFIG = 0x16`, `GET_KEYTYPE_CONFIG = 0x18`, the three `GET_*_LED_CONFIG = 0x13/0x14/0x15`, etc.) lets lumactl *verify* what's on the board. Read parsing is an input-side concern (research/lumatone-midi-input.md); lumactl's design treats them as optional confirmation, since it owns the truth.
 
 ---
 
@@ -165,7 +165,7 @@ wire: F0  00 21 50  02  01  11  0B 06  0A 06  00 00  F7        (14 bytes)
 
 ### Legacy form (pre-1.0.11) — for awareness only
 
-Older firmware used the **9-byte** standard frame with `SET_KEY_COLOUR` and **one 7-bit byte per channel** (`red`, `green`, `blue`, each clipped to `0x7F`) — i.e. only **7-bit colour resolution**. ltnctl targets current firmware and should use the **extended nibble form** for full 8-bit colour. (Detect via `GET_FIRMWARE_REVISION = 0x31` if you must support both; otherwise assume modern.)
+Older firmware used the **9-byte** standard frame with `SET_KEY_COLOUR` and **one 7-bit byte per channel** (`red`, `green`, `blue`, each clipped to `0x7F`) — i.e. only **7-bit colour resolution**. lumactl targets current firmware and should use the **extended nibble form** for full 8-bit colour. (Detect via `GET_FIRMWARE_REVISION = 0x31` if you must support both; otherwise assume modern.)
 
 ### No batch / flush command (in the reference firmware)
 
@@ -177,15 +177,15 @@ There is **no "set all LEDs" / RGB-flush opcode** in TerpstraSysEx.2014. The edi
 
 ### Palettes
 
-The Lumatone **editor** has a palette concept (`.ltp` files, e.g. `Presets/Palettes/Technicolor.ltp`), but palettes are **purely an editor-side authoring convenience**. There is **no "upload palette to board" SysEx** — the board only ever receives literal per-key `(R,G,B)`. ltnctl computes colours in software (consonance lighting, zone maps, etc.) and emits raw `SET_KEY_COLOUR`; it does **not** push palettes.
+The Lumatone **editor** has a palette concept (`.ltp` files, e.g. `Presets/Palettes/Technicolor.ltp`), but palettes are **purely an editor-side authoring convenience**. There is **no "upload palette to board" SysEx** — the board only ever receives literal per-key `(R,G,B)`. lumactl computes colours in software (consonance lighting, zone maps, etc.) and emits raw `SET_KEY_COLOUR`; it does **not** push palettes.
 
 ---
 
-## 5. The raw addressing layout ltnctl pushes on startup
+## 5. The raw addressing layout lumactl pushes on startup
 
-Per CLAUDE.md the board is a **raw 280-key position sensor with an RGB display**. On startup ltnctl writes a layout where **every key reports a unique `(note, channel)` encoding position only** — no pitch, no scale. The board carries *zero* musical meaning.
+Per CLAUDE.md the board is a **raw 280-key position sensor with an RGB display**. On startup lumactl writes a layout where **every key reports a unique `(note, channel)` encoding position only** — no pitch, no scale. The board carries *zero* musical meaning.
 
-**Why channels are an address extension.** 280 keys > 128 notes/channel, so one MIDI channel cannot uniquely name every key. Using `C` channels gives `128·C` addresses; the encoding CLAUDE.md sketches is `key_index = (channel − 1)·128 + note`. With the 280-key surface, **3 channels suffice** (`3·128 = 384 ≥ 280`), though ltnctl may pick a scheme (e.g. one or more channels per section) that makes the ingest decode cleanest. The choice of encoding is the generator's (and an open question, below) — *this doc only fixes the wire primitive it compiles to.*
+**Why channels are an address extension.** 280 keys > 128 notes/channel, so one MIDI channel cannot uniquely name every key. Using `C` channels gives `128·C` addresses; the encoding CLAUDE.md sketches is `key_index = (channel − 1)·128 + note`. With the 280-key surface, **3 channels suffice** (`3·128 = 384 ≥ 280`), though lumactl may pick a scheme (e.g. one or more channels per section) that makes the ingest decode cleanest. The choice of encoding is the generator's (and an open question, below) — *this doc only fixes the wire primitive it compiles to.*
 
 **Startup push = a loop of `CHANGE_KEY_NOTE`:** for each of the 280 keys, emit one `CHANGE_KEY_NOTE` with:
 - `(boardIndex, keyIndex)` = the physical address,
@@ -194,7 +194,7 @@ Per CLAUDE.md the board is a **raw 280-key position sensor with an RGB display**
 - `keyType = noteOnNoteOff (1)` for all playable keys.
 
 That's **280 messages**; LED initialization (if any) adds up to **280 more** `SET_KEY_COLOUR`. The full ordering/handshake (when to send relative to opening ports, whether to `SAVE_PROGRAM`, ACK pacing) is the subject of **research/startup-choreography.md** — cross-link, do not duplicate. Two notes that belong here:
-- **Persistence is optional.** ltnctl re-pushes the raw layout every startup, so it does *not* need `SAVE_PROGRAM` — the board is always coerced into the expected state regardless of what the official Editor last loaded. Persisting is a convenience, not a requirement.
+- **Persistence is optional.** lumactl re-pushes the raw layout every startup, so it does *not* need `SAVE_PROGRAM` — the board is always coerced into the expected state regardless of what the official Editor last loaded. Persisting is a convenience, not a requirement.
 - **Edit-mode gating is unverified.** The editor's `sendSysEx` carries an `overrideEditMode` flag, hinting there may be a state in which config writes are gated. Whether the *board* requires an "enter edit/config mode" handshake before accepting `CHANGE_KEY_NOTE` is **unconfirmed** (§7) — verify during bring-up so startup-choreography sequences it correctly.
 
 ---
@@ -204,7 +204,7 @@ That's **280 messages**; LED initialization (if any) adds up to **280 more** `SE
 This is a REFERENCE doc; the two consumers below are **DELEGATABLE and are not implemented here** (CLAUDE.md). What they need from this reference is purely the byte contract.
 
 **(a) Raw-layout generator** (the "what used to be `.ltn` handling" remnant). Contract it must satisfy:
-- Input: ltnctl's `(boardIndex 1..5, keyIndex 0..55)` ↔ `(note, channel)` encoding decision (the inverse of the ingest decode in research/lumatone-midi-input.md — the two **must** agree; they are one convention written twice).
+- Input: lumactl's `(boardIndex 1..5, keyIndex 0..55)` ↔ `(note, channel)` encoding decision (the inverse of the ingest decode in research/lumatone-midi-input.md — the two **must** agree; they are one convention written twice).
 - Output: for each of 280 keys, a `CHANGE_KEY_NOTE` frame per §3 — board, `0x00`, keyIndex, note, `(channel−1)&0xF`, `typeByte = noteOnNoteOff`.
 - It is **mechanical once the encoding is chosen**: a fixed 280-entry emission, no parsing, no allocation concerns (runs once at startup, off the spine).
 
@@ -214,7 +214,7 @@ This is a REFERENCE doc; the two consumers below are **DELEGATABLE and are not i
 - **Runs on its own rib behind the SPSC ring buffer; never on the spine.** The spine does a wait-free push of a tiny `(key, colour)` value; the rib thread builds and sends the SysEx. (Like the OSC sink — see research-level guidance in `research/osc-integration.md` §5 for the same rib/Sink discipline.)
 - **Rate is the design constraint, not correctness.** With no batch opcode (§4), "light the whole board" is 280 messages; the firmware ACKs each in the editor's flow. The LED rib should therefore **coalesce per-key (last-value-wins) and cap its send rate**, and almost certainly **fire-and-forget without blocking on ACK** (it's a non-critical rib; dropping/aging a frame is fine). Exact safe throughput is unknown (§7) — instrument it.
 
-Both consumers depend only on the **byte layouts in §3 and §4**. Nothing in ltnctl's hot path (HexEvent, spine, ring buffer, lattice) is touched here.
+Both consumers depend only on the **byte layouts in §3 and §4**. Nothing in lumactl's hot path (HexEvent, spine, ring buffer, lattice) is touched here.
 
 ---
 
@@ -233,7 +233,7 @@ Structured so official values drop straight into the relevant cell. Until then, 
 | G7 | **Manufacturer ID registration** | `00 21 50` (firmware matches it). | Formal MMA/registry owner of `00 21 50` (absent from public tables near `00 21 4F`/`00 21 51`). Cosmetic; the bytes are fixed regardless. |
 | G8 | **8-bit nibble vs 7-bit colour cutoff** | Extended 12-byte form ≥1.0.11; 7-bit 9-byte form before. | Confirm current firmware's accepted form(s); whether legacy 7-bit `SET_KEY_COLOUR` is still honoured. |
 | G9 | **`keyType` semantics for non-note keys** | `0 disabled-default / 1 note / 2 CC / 3 lumaTouch / 4 disabled`; `faderUpIsNull` = bit 4. | Exact CC/LumaTouch behaviour; whether the raw layout needs anything beyond `keyType = 1`. |
-| G10 | **`SAVE_PROGRAM` semantics** | Persist current config to preset `0`–`9`. | Whether persistence interacts with the live mapping ltnctl pushes (probably irrelevant since ltnctl re-pushes). |
+| G10 | **`SAVE_PROGRAM` semantics** | Persist current config to preset `0`–`9`. | Whether persistence interacts with the live mapping lumactl pushes (probably irrelevant since lumactl re-pushes). |
 
 ---
 

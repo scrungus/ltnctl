@@ -8,10 +8,10 @@
 > **Blocked on:** TouchDesigner/Ableton OSC addresses are project-local conventions, not a universal spec. The outbound namespace is ours to define (stable). The inbound "current harmony" back-channel is **not** a native AbletonOSC property — it needs a Max for Live emitter whose addresses we choose. Confirm exact strings during integration.
 
 ## TL;DR
-- OSC is the **control** path only. Audio→TD spectrum is a separate, parallel path that never touches ltnctl (§6).
+- OSC is the **control** path only. Audio→TD spectrum is a separate, parallel path that never touches lumactl (§6).
 - Transport: **UDP on localhost**, one OSC packet per datagram, ~µs loopback latency, **32-bit floats** (full resolution, not 7-bit MIDI).
-- **Outbound** (ltnctl→TD): we own the namespace. One address per parameter (`/td/<group>/<param>`), normalized `0..1` or `-1..1`, **never summed** — separability is the whole aesthetic. Decimate continuous streams to TD's frame rate; last-value-wins makes that safe.
-- **Inbound** (Ableton/TD→ltnctl): AbletonOSC exposes Live's state under `/live/...` on UDP **11000 in / 11001 out** via a `get/set/start_listen/stop_listen` grammar. Tempo/beat/track-active are native; **musical harmony is not** and must come from a Max for Live device.
+- **Outbound** (lumactl→TD): we own the namespace. One address per parameter (`/td/<group>/<param>`), normalized `0..1` or `-1..1`, **never summed** — separability is the whole aesthetic. Decimate continuous streams to TD's frame rate; last-value-wins makes that safe.
+- **Inbound** (Ableton/TD→lumactl): AbletonOSC exposes Live's state under `/live/...` on UDP **11000 in / 11001 out** via a `get/set/start_listen/stop_listen` grammar. Tempo/beat/track-active are native; **musical harmony is not** and must come from a Max for Live device.
 - The OSC sink is **DELEGATABLE**. It implements the `Sink` trait against `rosc` (`OscMessage`, `OscType`, `encoder::encode_into`). This doc specifies the wire conventions; it does not implement the sink.
 
 ---
@@ -38,7 +38,7 @@ OSC ("Open Sound Control") 1.0 is a content format, not a transport. The pieces 
 
 ---
 
-## 2. Outbound: ltnctl → TouchDesigner
+## 2. Outbound: lumactl → TouchDesigner
 
 This namespace is **ours to define and keep stable** — TD just receives whatever addresses we send. Treat it like a public API: pick it deliberately, version it, don't churn it.
 
@@ -65,9 +65,9 @@ Examples: `/td/filter/cutoff`, `/td/particles/density`, `/td/camera/dolly`, `/td
 
 ---
 
-## 3. Inbound: Ableton/TD → ltnctl (musical-state back-channel)
+## 3. Inbound: Ableton/TD → lumactl (musical-state back-channel)
 
-This feeds **state-dependent nodes**: the drift node's "musical clock" (`MUSIC.md` §4) and the consonance-aware board (§7, see research/consonance-model.md). ltnctl opens a listen socket and treats inbound OSC as another event source folded into the pipeline (the `HexEvent` sketch in `README.md` already anticipates a `state-from-OSC` kind).
+This feeds **state-dependent nodes**: the drift node's "musical clock" (`MUSIC.md` §4) and the consonance-aware board (§7, see research/consonance-model.md). lumactl opens a listen socket and treats inbound OSC as another event source folded into the pipeline (the `HexEvent` sketch in `README.md` already anticipates a `state-from-OSC` kind).
 
 **AbletonOSC (ideoforms/AbletonOSC).** A MIDI Remote Script that exposes the Live Object Model over OSC. It **listens on UDP 11000** and **sends replies on 11001** (replies go to the originating IP). Grammar:
 
@@ -91,9 +91,9 @@ A subscription's notifications arrive at the **corresponding `get` address**, ca
 
 Track floats like `volume`/`panning` are normalized `0..1` / `-1..1`; `output_meter_level` is a `0..1` float meter. Subscriptions are registered **once at startup** (see research/startup-choreography.md) and torn down on shutdown.
 
-> **GAP — current harmony is not native.** AbletonOSC exposes transport, tempo, track/clip state, and device *parameters* — **not** a "current chord / active pitch set." For the consonance/drift nodes' richest mode ("the clock is musical state," `MUSIC.md` §4/§7) you need a **Max for Live** device that observes the notes actually sounding (or the held pitch set) and emits them over OSC. Max does OSC via `udpsend`/`udpreceive` + an OSC-route object (or CNMAT's `OSC-route`); the device computes the pitch set and sends, e.g., `/state/harmony ,iii…` (active pitch classes) or `/state/root ,i`. **We choose these addresses** — they are not standardized. Treat the whole `/state/*` namespace as a ltnctl-defined contract the M4L device implements, parallel to how `/td/*` is our contract that TD implements. Confirm/finalize during integration (Blocked-on).
+> **GAP — current harmony is not native.** AbletonOSC exposes transport, tempo, track/clip state, and device *parameters* — **not** a "current chord / active pitch set." For the consonance/drift nodes' richest mode ("the clock is musical state," `MUSIC.md` §4/§7) you need a **Max for Live** device that observes the notes actually sounding (or the held pitch set) and emits them over OSC. Max does OSC via `udpsend`/`udpreceive` + an OSC-route object (or CNMAT's `OSC-route`); the device computes the pitch set and sends, e.g., `/state/harmony ,iii…` (active pitch classes) or `/state/root ,i`. **We choose these addresses** — they are not standardized. Treat the whole `/state/*` namespace as a lumactl-defined contract the M4L device implements, parallel to how `/td/*` is our contract that TD implements. Confirm/finalize during integration (Blocked-on).
 
-**TD as an inbound source.** If a value originates in TouchDesigner (an LFO, an analyzed visual feature), TD's **OSC Out CHOP** sends channel→address (channel name becomes the address; it timestamps outgoing messages with frame time). For non-numeric or variable state (a chord-name string, a scene label), use the **OSC Out DAT** (sender) / **OSC In DAT** (receiver) — DATs carry arbitrary/variable messages where CHOPs carry fixed numeric channels. ltnctl listens identically regardless of sender; the address namespace is what matters.
+**TD as an inbound source.** If a value originates in TouchDesigner (an LFO, an analyzed visual feature), TD's **OSC Out CHOP** sends channel→address (channel name becomes the address; it timestamps outgoing messages with frame time). For non-numeric or variable state (a chord-name string, a scene label), use the **OSC Out DAT** (sender) / **OSC In DAT** (receiver) — DATs carry arbitrary/variable messages where CHOPs carry fixed numeric channels. lumactl listens identically regardless of sender; the address namespace is what matters.
 
 ---
 
@@ -103,7 +103,7 @@ Track floats like `volume`/`panning` are normalized `0..1` / `-1..1`; `output_me
 
 **Timing semantics / why not future-schedule.** OSC's time tag *can* request future invocation, but this only works if the receiver implements a scheduler honoring it. TD's OSC In CHOP processes messages **on arrival** (frame-rate sampled), and our entire premise is *minimum* latency on localhost. So: send immediate, schedule nothing, let the value land on TD's next frame. Time tags are used for **atomic grouping**, not deferral. (Clock alignment across processes belongs in research/clock-source.md, not in OSC time tags.)
 
-**Init / handshake / discovery.** OSC 1.0/1.1 defines **no discovery**. Endpoints are configured, not found: ltnctl's config carries `td_target = 127.0.0.1:<port>`, an inbound `listen = 127.0.0.1:<port>`, and `ableton = 127.0.0.1:11000` (replies arrive on 11001). Startup choreography (research/startup-choreography.md): (1) bind the inbound socket; (2) send AbletonOSC `start_listen` subscriptions for beat/tempo/track state; (3) optionally emit a one-shot `/td/hello`/heartbeat so the TD patch can confirm the link and initialize defaults. A real discovery layer (**OSCQuery**, a separate HTTP+WebSocket protocol) exists but has only partial TD/Ableton support — treat as optional, not a dependency.
+**Init / handshake / discovery.** OSC 1.0/1.1 defines **no discovery**. Endpoints are configured, not found: lumactl's config carries `td_target = 127.0.0.1:<port>`, an inbound `listen = 127.0.0.1:<port>`, and `ableton = 127.0.0.1:11000` (replies arrive on 11001). Startup choreography (research/startup-choreography.md): (1) bind the inbound socket; (2) send AbletonOSC `start_listen` subscriptions for beat/tempo/track state; (3) optionally emit a one-shot `/td/hello`/heartbeat so the TD patch can confirm the link and initialize defaults. A real discovery layer (**OSCQuery**, a separate HTTP+WebSocket protocol) exists but has only partial TD/Ableton support — treat as optional, not a dependency.
 
 **Packet loss.** UDP does not retransmit. On loopback, loss is essentially zero except under burst overflowing the OS socket buffer. Design so loss is self-healing:
 - **Continuous params** are last-value-wins; a dropped packet is corrected by the *next* update (≤ one decimation tick later). Fire-and-forget is correct here.
@@ -130,9 +130,9 @@ The non-realtime socket I/O (binding, `sendto`/`recv`) belongs to the rib's own 
 
 ---
 
-## 6. Explicit: the audio/spectrum path bypasses ltnctl
+## 6. Explicit: the audio/spectrum path bypasses lumactl
 
-OSC is the **control** path only. The sound-reactive path — Ableton master → TouchDesigner `Audio Device In` CHOP → `Audio Spectrum` CHOP — is a **separate, parallel** route that **never passes through ltnctl** (`README.md` "two parallel paths into TouchDesigner"; `MUSIC.md` §5). TD computes its own spectrum from the rendered audio. Do **not** route audio back through ltnctl to re-derive control values: that adds a full audio-buffer round-trip for zero benefit, and it cannot exist before Serum has rendered sound, whereas the OSC gesture path fires *before the sound exists*. The two paths answer different questions — "what you did" (OSC, instant, separable, can be silent) vs "what it sounds like" (audio, emergent) — and neither reconstructs the other. ltnctl owns only the gesture/control half.
+OSC is the **control** path only. The sound-reactive path — Ableton master → TouchDesigner `Audio Device In` CHOP → `Audio Spectrum` CHOP — is a **separate, parallel** route that **never passes through lumactl** (`README.md` "two parallel paths into TouchDesigner"; `MUSIC.md` §5). TD computes its own spectrum from the rendered audio. Do **not** route audio back through lumactl to re-derive control values: that adds a full audio-buffer round-trip for zero benefit, and it cannot exist before Serum has rendered sound, whereas the OSC gesture path fires *before the sound exists*. The two paths answer different questions — "what you did" (OSC, instant, separable, can be silent) vs "what it sounds like" (audio, emergent) — and neither reconstructs the other. lumactl owns only the gesture/control half.
 
 ---
 
@@ -140,7 +140,7 @@ OSC is the **control** path only. The sound-reactive path — Ableton master →
 
 - **Outbound namespace shape.** Lock `/td/<group>/<param>` (and a `/td/silent/*` convention?) now and treat it as frozen API, or let it grow per scene and rely on `Strip Prefix Segments`/`Address Scope` on the TD side to adapt?
 - **Inbound `/state/*` contract.** What exactly does the consonance/drift back-channel need — full sounding pitch set, root + quality, or a precomputed candidate set? That decision (research/consonance-model.md) determines the Max for Live device's emitted addresses and types.
-- **Clock authority.** Is the drift node's master clock Ableton's `beat` over OSC, ltnctl's own monotonic clock, or both with one as truth? (research/clock-source.md.)
+- **Clock authority.** Is the drift node's master clock Ableton's `beat` over OSC, lumactl's own monotonic clock, or both with one as truth? (research/clock-source.md.)
 - **Heartbeat / refresh rate** for discrete state idempotency — is 250 ms acceptable latency for "now-playing" lighting, or does it need to feel immediate (smaller period, more traffic)?
 - **One sink or many?** A single OSC sink multiplexing all `/td/*` addresses, vs. separate sinks per destination (TD, OBS, future targets) each with its own port and ring buffer.
 

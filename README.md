@@ -1,4 +1,4 @@
-# ltnctl
+# lumactl
 
 Custom real-time middleware between a **Lumatone** (280-key isomorphic hex MIDI
 controller) and a stack of downstream targets. It takes one stream of gestures and
@@ -153,21 +153,21 @@ TouchDesigner  ◄───────────── AUDIO (separate, paral
 
 A distinction that matters and is easy to blur:
 
-- **Gesture path (OSC, from ltnctl).** "What you *did*" — `/td/filter/cutoff 0.73`.
+- **Gesture path (OSC, from lumactl).** "What you *did*" — `/td/filter/cutoff 0.73`.
   Control-rate, 32-bit float (effectively continuous resolution; not 7-bit MIDI),
   localhost UDP (µs transport). **Instant** (before the sound even exists),
   **separable** (each parameter is still its own clean stream — never summed), and
   it can carry **silent gestures** (a pressure mapped only to a visual, with no
-  audio consequence). ltnctl owns this path.
+  audio consequence). lumactl owns this path.
 
-- **Sound path (audio, NOT through ltnctl).** "What it *sounds like*." Ableton master
+- **Sound path (audio, NOT through lumactl).** "What it *sounds like*." Ableton master
   → TouchDesigner `Audio Device In` → `Audio Spectrum` CHOP. This is where
   spectrographic data comes from, and it can only exist *after* Serum renders the
-  audio. TouchDesigner computes the spectrum itself; **ltnctl is not in this path.**
+  audio. TouchDesigner computes the spectrum itself; **lumactl is not in this path.**
 
 They answer different questions and neither reconstructs the other. Do **not** route
-audio back through ltnctl to re-derive control — that adds a full audio-buffer
-round-trip for no benefit over letting TD analyze the audio directly. ltnctl is the
+audio back through lumactl to re-derive control — that adds a full audio-buffer
+round-trip for no benefit over letting TD analyze the audio directly. lumactl is the
 **control** broker; audio goes straight to TD in parallel. (See `MUSIC.md` for what
 each buys you musically.)
 
@@ -188,12 +188,12 @@ each buys you musically.)
 
 | Edge | Protocol | Direction | Notes |
 |---|---|---|---|
-| Lumatone → ltnctl | MIDI (USB-C) | in | note, velocity, **poly-aftertouch**, CC |
-| ltnctl → Lumatone | SysEx | out | per-key RGB LED control |
-| ltnctl → Serum | MTS-ESP (+ MIDI note-ons) | out | middleware is the MTS-ESP **master**; Serum is a client |
-| ltnctl → TouchDesigner | OSC (UDP) | out | control-rate floats, named addresses |
-| Ableton/TD → ltnctl | OSC (UDP) | in | musical-state back-channel (e.g. current harmony) for state-dependent nodes |
-| Ableton → TouchDesigner | audio | out | **bypasses ltnctl**; TD derives spectrum |
+| Lumatone → lumactl | MIDI (USB-C) | in | note, velocity, **poly-aftertouch**, CC |
+| lumactl → Lumatone | SysEx | out | per-key RGB LED control |
+| lumactl → Serum | MTS-ESP (+ MIDI note-ons) | out | middleware is the MTS-ESP **master**; Serum is a client |
+| lumactl → TouchDesigner | OSC (UDP) | out | control-rate floats, named addresses |
+| Ableton/TD → lumactl | OSC (UDP) | in | musical-state back-channel (e.g. current harmony) for state-dependent nodes |
+| Ableton → TouchDesigner | audio | out | **bypasses lumactl**; TD derives spectrum |
 
 ---
 

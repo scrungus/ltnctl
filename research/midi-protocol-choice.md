@@ -10,21 +10,21 @@
 ## TL;DR
 
 - **The input-side decision is effectively forced: MIDI 1.0 Polyphonic Key Pressure.** The Lumatone emits 7-bit poly-AT over MIDI 1.0 today; its firmware does not yet speak MIDI 2.0/UMP ("we plan to offer MIDI 2.0 the moment we're able"), and `midir` is a MIDI 1.0 byte-stream library with no UMP path. There is no MIDI 2.0 input to choose in 2026.
-- **Poly-AT is not just the default — it's the *right model* for the dumb-surface architecture.** Polyphonic Key Pressure is addressed by `(channel, note)`, which is *exactly* the raw-layout position address ltnctl already uses. Per-key pressure falls out for free, with zero channel juggling.
-- **MPE is the wrong model here and actively conflicts.** MPE *consumes* the channel space as a dynamic per-note expression carrier (channel rotation, master/member zones). ltnctl uses channels as a *static position address*. The two meanings of "channel" are mutually exclusive — adopting MPE would throw away the addressing scheme.
+- **Poly-AT is not just the default — it's the *right model* for the dumb-surface architecture.** Polyphonic Key Pressure is addressed by `(channel, note)`, which is *exactly* the raw-layout position address lumactl already uses. Per-key pressure falls out for free, with zero channel juggling.
+- **MPE is the wrong model here and actively conflicts.** MPE *consumes* the channel space as a dynamic per-note expression carrier (channel rotation, master/member zones). lumactl uses channels as a *static position address*. The two meanings of "channel" are mutually exclusive — adopting MPE would throw away the addressing scheme.
 - **MIDI 2.0 per-note controllers are technically superior (32-bit, per-note pitch/timbre) but irrelevant to *this* input** until Lumatone ships UMP. Keep it as a future, non-breaking upgrade path.
-- **Tuning is out-of-band (MTS-ESP), so none of these protocols' per-note *pitch* features matter for ltnctl's output.** The protocol question reduces to: how do we represent *pressure* (and other continuous streams), not pitch.
+- **Tuning is out-of-band (MTS-ESP), so none of these protocols' per-note *pitch* features matter for lumactl's output.** The protocol question reduces to: how do we represent *pressure* (and other continuous streams), not pitch.
 - **Implication handed to the hand-coded `HexEvent`:** ingest is hardware-capped at 7-bit, but do **not** bake 7-bit into the event — widen/normalize pressure at ingest so internal shaping and the OSC rib aren't double-quantized. (Decision left to Tyler below.)
 
 ---
 
 ## 1. The requirement, and how each protocol collides with the address scheme
 
-ltnctl treats the Lumatone as a **raw 280-key position sensor**. The board is configured once over SysEx so each key reports a unique `(note, channel)` encoding *position only* — `key_index = (channel − 1) × 128 + note`. 280 keys exceed 128 notes/channel, so this consumes **3 channels minimum** (⌈280 ⁄ 128⌉ = 3; you may spread across more for tidy blocks). **Channels here mean "which key," not "which timbre."**
+lumactl treats the Lumatone as a **raw 280-key position sensor**. The board is configured once over SysEx so each key reports a unique `(note, channel)` encoding *position only* — `key_index = (channel − 1) × 128 + note`. 280 keys exceed 128 notes/channel, so this consumes **3 channels minimum** (⌈280 ⁄ 128⌉ = 3; you may spread across more for tidy blocks). **Channels here mean "which key," not "which timbre."**
 
 On top of that static address, every key can emit a *continuous per-key pressure stream* (poly aftertouch — rare, expensive hardware; see `MUSIC.md` §1). The protocol question is: **what MIDI representation carries that pressure stream, given that we have already spent the channel field on addressing?**
 
-This framing is the whole decision. A protocol that *also* wants to own the channel field (MPE) is fighting ltnctl for the same bits. A protocol whose pressure message is addressed by `(channel, note)` (MIDI 1.0 poly-AT) composes for free. A protocol not yet reachable from the hardware (MIDI 2.0) is a non-option for input regardless of merit.
+This framing is the whole decision. A protocol that *also* wants to own the channel field (MPE) is fighting lumactl for the same bits. A protocol whose pressure message is addressed by `(channel, note)` (MIDI 1.0 poly-AT) composes for free. A protocol not yet reachable from the hardware (MIDI 2.0) is a non-option for input regardless of merit.
 
 ---
 
@@ -32,13 +32,13 @@ This framing is the whole decision. A protocol that *also* wants to own the chan
 
 **Wire format.** A 3-byte Channel Voice message: status `0xAn` (n = channel 0–15), data1 = note number (0–127), data2 = pressure (0–127). Distinct from Channel Pressure (`0xDn`), which is *one* value for the whole channel. [1][2]
 
-**Addressing.** Pressure is addressed by `(channel, note)` — the *same tuple* ltnctl uses for position. A held key at `(channel c, note k)` streams `0xAn=c, k, pressure`. ltnctl's ingest decode `(note, channel) → key → (q, r)` (DELEGATABLE; see [research/lumatone-midi-input.md](lumatone-midi-input.md)) handles a poly-AT sample with the *same* lookup it uses for note-on. No special case, no channel allocation table, no rotation.
+**Addressing.** Pressure is addressed by `(channel, note)` — the *same tuple* lumactl uses for position. A held key at `(channel c, note k)` streams `0xAn=c, k, pressure`. lumactl's ingest decode `(note, channel) → key → (q, r)` (DELEGATABLE; see [research/lumatone-midi-input.md](lumatone-midi-input.md)) handles a poly-AT sample with the *same* lookup it uses for note-on. No special case, no channel allocation table, no rotation.
 
 **Resolution.** 7-bit → 128 steps, ~0.79% each. For pressure→filter-cutoff this is coarse enough to produce audible "zipper" stepping if mapped raw. But note: this is a **hardware ceiling**, not a protocol choice — the Lumatone transmits 7-bit poly-AT and nothing finer is available over MIDI 1.0. No alternative *input* protocol recovers resolution the board never sent.
 
-**Channel semantics.** Poly-AT leaves the channel field meaning whatever you already decided it means. That neutrality is precisely why it fits the dumb-surface model: the board is a sensor, the message is `(where, how-hard)`, and ltnctl owns interpretation.
+**Channel semantics.** Poly-AT leaves the channel field meaning whatever you already decided it means. That neutrality is precisely why it fits the dumb-surface model: the board is a sensor, the message is `(where, how-hard)`, and lumactl owns interpretation.
 
-**Downstream caveat (does not bite us).** Many synths historically ignore poly-AT. Irrelevant here: ltnctl is the broker. The pressure becomes a `HexEvent`, and ltnctl re-emits it however each target wants — to Serum as poly-AT/CC/mod, to TouchDesigner as a full-resolution OSC float, to LEDs as brightness. The input protocol does not constrain the output protocol.
+**Downstream caveat (does not bite us).** Many synths historically ignore poly-AT. Irrelevant here: lumactl is the broker. The pressure becomes a `HexEvent`, and lumactl re-emits it however each target wants — to Serum as poly-AT/CC/mod, to TouchDesigner as a full-resolution OSC float, to LEDs as brightness. The input protocol does not constrain the output protocol.
 
 ---
 
@@ -48,13 +48,13 @@ This framing is the whole decision. A protocol that *also* wants to own the chan
 
 **Per-note expression.** On a Member Channel, a note carries three dimensions: **Pitch Bend** (left/right; default range **±48 semitones** per-note, vs ±2 on the Master), **CC #74** (timbre, front/back), and **Channel Pressure** (finger pressure). Notably, **MPE sends per-note pressure as *Channel* Pressure on the member channel — Polyphonic Key Pressure is permitted only on the Master Channel, not on Member Channels.** [3][4]
 
-**Why it conflicts with ltnctl.** MPE's entire premise is that **the channel encodes "which note's expression this is," dynamically allocated by voice rotation.** ltnctl's premise is that **the channel encodes "which physical key," statically.** These are the same 4 bits asked to mean two incompatible things:
+**Why it conflicts with lumactl.** MPE's entire premise is that **the channel encodes "which note's expression this is," dynamically allocated by voice rotation.** lumactl's premise is that **the channel encodes "which physical key," statically.** These are the same 4 bits asked to mean two incompatible things:
 
 - MPE would need to *rotate* notes across member channels — destroying the fixed `(channel, note) → position` map that the raw layout exists to provide.
 - One MPE zone eats nearly the whole 16-channel space for *one* timbre, leaving no room to address 280 distinct positions.
 - Per-note pressure arriving as **Channel Pressure** means pressure is no longer addressed by `(channel, note)` but by "whichever note currently owns this channel" — exactly the indirection the dumb-surface design removes.
 
-MPE is excellent for *its* problem (an expressive surface driving an MPE-aware synth directly). ltnctl is deliberately not that: it is a transform broker that owns musical meaning in software. MPE on the **input** side would be a category error. (MPE could in principle resurface as one possible *output* encoding to a non-MTS-ESP, MPE-aware synth — but the README's chosen output path is MTS-ESP, with a pitch-bend-per-channel fallback, so even there it is not on the critical path.)
+MPE is excellent for *its* problem (an expressive surface driving an MPE-aware synth directly). lumactl is deliberately not that: it is a transform broker that owns musical meaning in software. MPE on the **input** side would be a category error. (MPE could in principle resurface as one possible *output* encoding to a non-MTS-ESP, MPE-aware synth — but the README's chosen output path is MTS-ESP, with a pitch-bend-per-channel fallback, so even there it is not on the critical path.)
 
 ---
 
@@ -82,7 +82,7 @@ In principle this is the *ideal* per-key-pressure carrier: 32-bit pressure, per-
 
 ### Recommendation
 
-**Input: MIDI 1.0 Polyphonic Key Pressure.** It is the only protocol the hardware speaks, *and* it is the architecturally correct one — its `(channel, note)` addressing is the raw-layout position address, so per-key pressure composes for free. MPE is rejected: it fights ltnctl for the channel field. MIDI 2.0 is parked as a future upgrade, gated on Lumatone firmware, not on ltnctl.
+**Input: MIDI 1.0 Polyphonic Key Pressure.** It is the only protocol the hardware speaks, *and* it is the architecturally correct one — its `(channel, note)` addressing is the raw-layout position address, so per-key pressure composes for free. MPE is rejected: it fights lumactl for the channel field. MIDI 2.0 is parked as a future upgrade, gated on Lumatone firmware, not on lumactl.
 
 **Output is decoupled.** Tuning rides MTS-ESP out-of-band (see [research/event-graph-arch.md](event-graph-arch.md) for where the encode sits on the spine), so no per-note *pitch* protocol is needed downstream. Pressure is re-emitted per-target by the ribs. The input choice imposes nothing on output.
 

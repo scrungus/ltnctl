@@ -1,4 +1,4 @@
-# ltnctl research/
+# lumactl research/
 
 Front-loaded **RESEARCH-zone** docs for the AI-off fluency project. This folder is the at-a-glance map of everything researched before implementation; it is loaded into context each session.
 
@@ -26,6 +26,7 @@ Front-loaded **RESEARCH-zone** docs for the AI-off fluency project. This folder 
 | [clock-source](./clock-source.md) | tick() Clock Source — Audio-Buffer Boundary vs Ableton Link | DECISION-SUPPORT | P0 (gap) | complete | [event-graph-arch](./event-graph-arch.md), [osc-integration](./osc-integration.md), [startup-choreography](./startup-choreography.md) | none |
 | [osc-integration](./osc-integration.md) | OSC Integration — out→TouchDesigner, in←Ableton/TD | REFERENCE | P1 (gap) | complete | [clock-source](./clock-source.md), [consonance-model](./consonance-model.md), [startup-choreography](./startup-choreography.md) | TouchDesigner/Ableton OSC conventions are not universal; some address patterns may need confirmation during integration — mark as such. |
 | [lumatone-sysex](./lumatone-sysex.md) | Lumatone SysEx Out — Key Config & RGB LED Control | REFERENCE | core #1 | blocked-pending-official-spec | [lumatone-midi-input](./lumatone-midi-input.md), [startup-choreography](./startup-choreography.md) | Official Lumatone SysEx opcode set is pending support; lean on TerpstraSysEx.2014 and mark every official-spec gap. |
+| [tui-editor](./tui-editor.md) | TUI Board Visualizer & Editor | DESIGN — **DELEGATABLE** | dev/visualizer tool | design | [event-graph-arch](./event-graph-arch.md), [rust-rt-audio](./rust-rt-audio.md), [lumatone-sysex](./lumatone-sysex.md), [lumatone-midi-input](./lumatone-midi-input.md) | Live-push features pending official SysEx opcodes; offline rendering unblocked. |
 
 ### Phase C — later features
 

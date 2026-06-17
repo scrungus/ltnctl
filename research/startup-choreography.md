@@ -10,7 +10,7 @@
 ## TL;DR
 - Boot is a **dependency-ordered sequence**, not a free-for-all: load config → enumerate/open MIDI → handshake + **push the raw layout over SysEx** → register the **MTS-ESP master** and push the initial tuning table → start the **clock thread** → open the **ribs/sinks** → start the **spine RT thread last**, then signal *ready*. The spine starting last is the readiness gate — nothing flows until every downstream consumer exists.
 - The single load-bearing classification is **REQUIRED vs OPTIONAL dependency.** The spine path (MIDI in from the board, MIDI out to the synth) is required → its failures **fail fast** with an actionable message. Every rib (OSC, LEDs, recorder, Link) and even libMTS is **optional** → its failure **disables that one rib and leaves the spine alive.** This is the startup-time mirror of "add a rib → spine p99 unchanged."
-- Config is a **layered merge** (defaults → TOML file → `LTNCTL_*` env → CLI flags, last-wins), serde-shaped into nested sections (`[midi] [tuning] [layout] [mts] [osc] [clock] [ribs] [log]`), with `clap` providing both the flags and a few one-shot subcommands (`list-devices`, `push-layout`, `dump-config`).
+- Config is a **layered merge** (defaults → TOML file → `LUMACTL_*` env → CLI flags, last-wins), serde-shaped into nested sections (`[midi] [tuning] [layout] [mts] [osc] [clock] [ribs] [log]`), with `clap` providing both the flags and a few one-shot subcommands (`list-devices`, `push-layout`, `dump-config`).
 - **No `.ltn` parsing** (per `CLAUDE.md`): the board is configured by *generating* a raw `(board,key)→(note,channel)` layout from `[layout]` + `[tuning]` and pushing it over SysEx. The only file inputs are the config TOML and (optionally) `.scl`/`.kbm` as a *tuning* source — never a board-layout file.
 - Config describes **what exists at boot**; everything that **changes while running** (mode switch, drift, retune, zone edits, toggling a rib) is the live-coding layer — see [research/embedded-scripting.md](embedded-scripting.md). Draw that line deliberately; do not grow the config into a runtime control surface.
 
@@ -25,7 +25,7 @@ The sequence below is ordered by hard data dependency. Each step names what it n
 | 0 | **Resolve config** (CLI + file + env merge) | nothing | the effective `Config` | Everything below is parameterized by it. |
 | 1 | **Enumerate MIDI** (`midir`) | device-name patterns from `[midi]` | concrete in/out port handles | Can't open or handshake a port you haven't resolved. Substring-match the Lumatone input and the synth output; fail here if a *required* port is missing. |
 | 2 | **Open ports + board handshake** | port handles | confirmed live board + firmware rev | `LUMA_PING 0x33` / `GET_FIRMWARE_REVISION 0x31` round-trips prove the board is present and answering (`ACK 0x01`) before you push 280 keys at it. |
-| 3 | **Push raw addressing layout** (SysEx) | board handle, `[layout]`+`[tuning]` | board in the exact `(note,channel)` state ltnctl's ingest expects | Must precede any musical input: ingest decodes `(note,channel)→position`, so the board must hold the convention ltnctl will invert. Also push peripheral channels (`SET_PERIPHERAL_CHANNELS 0x3C`) and aftertouch flag (`SET_AFTERTOUCH_FLAG 0x0E`) here. |
+| 3 | **Push raw addressing layout** (SysEx) | board handle, `[layout]`+`[tuning]` | board in the exact `(note,channel)` state lumactl's ingest expects | Must precede any musical input: ingest decodes `(note,channel)→position`, so the board must hold the convention lumactl will invert. Also push peripheral channels (`SET_PERIPHERAL_CHANNELS 0x3C`) and aftertouch flag (`SET_AFTERTOUCH_FLAG 0x0E`) here. |
 | 4 | **Register MTS-ESP master + push initial tuning** | `MTS_CanRegisterMaster()` true; lattice from `[tuning]` | active frequency table(s) in `libMTS` | Must precede the first note-on reaching Serum, or early notes play 12-TET until the table lands. Push once (static tuning); see [research/mts-esp.md](mts-esp.md) §6. |
 | 5 | **Start clock source** | `[clock]` | running `tick()` cadence (off-spine) | Drift/generative nodes need a clock before the graph runs. Local monotonic thread by default; Link is opt-in (see [research/clock-source.md](clock-source.md)). |
 | 6 | **Open ribs / sinks** | `[osc] [ribs]`; each rib's SPSC ring buffer | running consumer threads draining their buffers | Open *before* the spine pushes, so the consumer side is live. Bind OSC inbound socket, send AbletonOSC `start_listen` subscriptions, open OSC-out to TD, open the SysEx-LED sink and recorder. |
@@ -76,7 +76,7 @@ TOML is the on-disk form. Shape only — the real structs are DELEGATABLE leaf w
 ```toml
 [midi]
 input  = "Lumatone"           # substring match
-output = "Serum"              # or virtual = "ltnctl-out"
+output = "Serum"              # or virtual = "lumactl-out"
 peripheral_channel = 16
 
 [tuning]
@@ -120,7 +120,7 @@ serde idioms that this shape leans on (describe, don't generate the structs):
 - **Overrides** (mirror config keys, highest precedence): `--lumatone <name>`, `--midi-out <name>`, `--tuning <edo|scl>`, `--td <addr>`, `--listen <addr>`, `--clock <local|link>`, `--no-leds`, `--no-osc`, `--no-board` / `--dry-run`, `--mts-force-reinit`.
 - **Subcommands:** `run` (default — the full boot above); `list-devices` (enumerate MIDI ports and exit — the port-busy diagnostic); `push-layout` (steps 1–3 only, then exit — one-shot board configuration); `dump-config` (print the effective merged config and exit).
 
-**Precedence (last-wins):** `defaults → TOML file → LTNCTL_* env → CLI flags`. A `figment`-style loader expresses this directly — `Serialized` for clap defaults, `Toml::file(...)`, `Env::prefixed("LTNCTL_")`, merged in order — or fold clap into the loader by hand. Either is fine; the *contract* (this precedence, these sections) is what's load-bearing, the merge mechanism is DELEGATABLE.
+**Precedence (last-wins):** `defaults → TOML file → LUMACTL_* env → CLI flags`. A `figment`-style loader expresses this directly — `Serialized` for clap defaults, `Toml::file(...)`, `Env::prefixed("LUMACTL_")`, merged in order — or fold clap into the loader by hand. Either is fine; the *contract* (this precedence, these sections) is what's load-bearing, the merge mechanism is DELEGATABLE.
 
 ## 4. Where config ends and runtime/live-coding begins
 
@@ -133,7 +133,7 @@ A useful middle rung exists: a **`SIGHUP`/`reload-config`** that re-reads the TO
 
 ## 5. Note: no `.ltn` file parsing
 
-Per `CLAUDE.md`'s "dumb surface, smart software" model, **ltnctl never parses a `.ltn` file.** The board's state is *generated* — the layout generator turns `[layout].scheme` + `[tuning]` into the `(board,key)→(note,channel)` mapping and pushes it over SysEx in step 3, so the board is always in the state ltnctl expects rather than trusting whatever the official Editor last loaded. No config field names a `.ltn` path. The only file inputs are the config TOML and, optionally, a `.scl`/`.kbm` as a **tuning source** (a frequency/mapping input to the lattice, not a board-layout file). The `.ltn` format is at most a footnote — you *could* hand-author one in the Editor once for comparison, but generating + pushing over SysEx removes the file from the project entirely.
+Per `CLAUDE.md`'s "dumb surface, smart software" model, **lumactl never parses a `.ltn` file.** The board's state is *generated* — the layout generator turns `[layout].scheme` + `[tuning]` into the `(board,key)→(note,channel)` mapping and pushes it over SysEx in step 3, so the board is always in the state lumactl expects rather than trusting whatever the official Editor last loaded. No config field names a `.ltn` path. The only file inputs are the config TOML and, optionally, a `.scl`/`.kbm` as a **tuning source** (a frequency/mapping input to the lattice, not a board-layout file). The `.ltn` format is at most a footnote — you *could* hand-author one in the Editor once for comparison, but generating + pushing over SysEx removes the file from the project entirely.
 
 ## Open questions for Tyler
 - **Board-absent policy:** hard fail-fast by default (the board *is* the instrument), or default-degrade into a virtual-input dev mode? This doc recommends fail-fast + an explicit `--dry-run`; confirm.

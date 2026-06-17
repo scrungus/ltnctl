@@ -72,7 +72,7 @@ The crossing-back mechanism is the **same ring-buffer discipline already in the 
 ### Dynamic-library hot-reload (dylib + `libloading` / `hot-lib-reloader`) — *dev tool only*
 
 - **What it is:** compile reloadable code into a `cdylib`; `libloading` opens it; `hot-lib-reloader` (current **0.8.x**, Aug 2025) watches the file (`notify`) and swaps the loaded library when it changes. Reloadable functions need `#[unsafe(no_mangle)]` and a `dylib`/`cdylib` crate.
-- **Strength:** the reloaded code is **native Rust at full speed** — no interpreter, no DSL, you write nodes in the same language as the rest of ltnctl. Superb **developer inner-loop**: tweak a node, save, see it live without restarting the whole rig.
+- **Strength:** the reloaded code is **native Rust at full speed** — no interpreter, no DSL, you write nodes in the same language as the rest of lumactl. Superb **developer inner-loop**: tweak a node, save, see it live without restarting the whole rig.
 - **Why reject for the *performance* path:**
   - **Full recompile per change** — `rustc` runs (sub-second to seconds). Fine while developing; wrong feel for "rewrite a zone *while playing*."
   - **ABI fragility** — Rust has no stable ABI; reloads are `unsafe` and depend on layout staying compatible. A mismatched type across a reload is UB, not an error.
@@ -83,7 +83,7 @@ The crossing-back mechanism is the **same ring-buffer discipline already in the 
 
 - **What it is:** compile script logic to WebAssembly; `wasmtime` (Bytecode Alliance, actively released) JITs it via Cranelift to **near-native speed** inside a hard sandbox.
 - **Strengths:** the **best isolation** of any candidate (memory-sandboxed by construction), language-agnostic (write nodes in Rust/AssemblyScript/etc.), and **execution can be bounded**: **epoch-based interruption** (fast: watch a rarely-changing global counter; *non-deterministic* about *where* it interrupts) vs **fuel** (deterministic per-op metering; ~2-3× slower instrumented code). Pre-compiled `.cwasm` modules cut startup.
-- **Why reject:** the sandbox is its whole value proposition, and **you have no untrusted code** — it's you, on your living-room floor, scripting your own rig. For that you pay: a heavy dependency tree, **host↔guest FFI marshalling** for every value crossing the boundary (anything richer than scalars is serialized), instantiation that **allocates**, and a far more complex embedding than `cargo add rhai`. You'd buy isolation you don't need and inherit marshalling friction you don't want. If ltnctl ever needed to run *other people's* mappings (a plugin marketplace — explicitly shelved in MUSIC §9), revisit WASM then.
+- **Why reject:** the sandbox is its whole value proposition, and **you have no untrusted code** — it's you, on your living-room floor, scripting your own rig. For that you pay: a heavy dependency tree, **host↔guest FFI marshalling** for every value crossing the boundary (anything richer than scalars is serialized), instantiation that **allocates**, and a far more complex embedding than `cargo add rhai`. You'd buy isolation you don't need and inherit marshalling friction you don't want. If lumactl ever needed to run *other people's* mappings (a plugin marketplace — explicitly shelved in MUSIC §9), revisit WASM then.
 
 ---
 
@@ -101,7 +101,7 @@ The crossing-back mechanism is the **same ring-buffer discipline already in the 
 | **Embedding ergonomics** | trivial (`cargo add`, no C) | easy; links a C lib | language+toolchain to learn | build-system surgery | heavy dep; marshalling |
 | **Maturity in 2026** | mature, active (1.25.x) | **very** mature, active (0.11.x) | **dormant/pre-1.0** (~2022) | active dev-tool (0.8.x) | mature, active |
 
-The decisive columns for ltnctl are **RT-safety posture** (all interpreters are control-thread-only — settled by §1's architecture, so it doesn't differentiate) and **maturity + embedding ergonomics** (where Rhai and mlua pull ahead and mun falls out). Sandbox strength — WASM's headline — is **not** a real axis here because the scripts are trusted.
+The decisive columns for lumactl are **RT-safety posture** (all interpreters are control-thread-only — settled by §1's architecture, so it doesn't differentiate) and **maturity + embedding ergonomics** (where Rhai and mlua pull ahead and mun falls out). Sandbox strength — WASM's headline — is **not** a real axis here because the scripts are trusted.
 
 ---
 
@@ -137,7 +137,7 @@ Pattern B suits parameter tweaks (drift target, transpose); Pattern A suits stru
 3. **Hand off via Pattern A (pointer swap) + Pattern B (command ring)**, with retired nodes freed on the control thread. Reuse the existing SPSC primitive; add one control→spine ring.
 4. **Keep `mlua` in your back pocket.** If live-coding ever grows toward *algorithmic* generation (scripts that themselves crunch numbers), switch to `mlua` + LuaJIT for the headroom and the deeper ecosystem. Migration cost is contained because, per (2), the script's *interface* is "emit a config struct" regardless of language.
 5. **Use `hot-lib-reloader` (dylib) as a developer tool, not a stage tool** — fast native iteration on hand-coded nodes during build, never the live-performance surface.
-6. **Do not adopt `mun` or `wasmtime`** for this. Mun is too immature to bet a performance rig on; wasmtime solves an isolation problem you don't have at a marshalling/complexity cost you don't want. (Revisit wasmtime *only* if ltnctl ever runs third-party mappings.)
+6. **Do not adopt `mun` or `wasmtime`** for this. Mun is too immature to bet a performance rig on; wasmtime solves an isolation problem you don't have at a marshalling/complexity cost you don't want. (Revisit wasmtime *only* if lumactl ever runs third-party mappings.)
 
 This is a Build-phase-C feature by definition: it presupposes a stable `Node`/`Sink` contract, a working spine, and the rib/ring discipline. Do not build the scripting layer before those exist — but when you do, the path above is clear and the risk is contained to a non-RT thread.
 
@@ -160,4 +160,4 @@ This is a Build-phase-C feature by definition: it presupposes a stable `Node`/`S
 5. Mun — site, docs, and releases (hot-reload-first; last release ~0.4.x/2022, pre-1.0): <https://mun-lang.org/> ; <https://github.com/mun-lang/mun/releases>
 6. hot-lib-reloader — repo and docs (v0.8.x, Aug 2025; `libloading` + `notify`, `#[unsafe(no_mangle)]`): <https://github.com/rksm/hot-lib-reloader-rs> ; <https://docs.rs/hot-lib-reloader/latest/hot_lib_reloader/> ; write-up: <https://robert.kra.hn/posts/hot-reloading-rust/>
 7. Wasmtime — embedding API, interruption (epoch vs fuel), deterministic execution: <https://docs.wasmtime.dev/api/wasmtime/> ; <https://docs.wasmtime.dev/examples-interrupting-wasm.html> ; <https://docs.wasmtime.dev/examples-deterministic-wasm-execution.html> ; `Config` <https://docs.rs/wasmtime/latest/wasmtime/struct.Config.html>
-8. ltnctl internal: [research/event-graph-arch.md](event-graph-arch.md) (RT↔non-RT FIFO discipline, backpressure rule), [research/startup-choreography.md](startup-choreography.md) (subsystem bring-up order), [CLAUDE.md](../CLAUDE.md) (hand-coded zones), [MUSIC.md](../MUSIC.md) §8 (live-coding intent).
+8. lumactl internal: [research/event-graph-arch.md](event-graph-arch.md) (RT↔non-RT FIFO discipline, backpressure rule), [research/startup-choreography.md](startup-choreography.md) (subsystem bring-up order), [CLAUDE.md](../CLAUDE.md) (hand-coded zones), [MUSIC.md](../MUSIC.md) §8 (live-coding intent).
